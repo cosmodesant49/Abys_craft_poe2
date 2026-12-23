@@ -25,7 +25,8 @@ for (const c of CASES) {
     const href = await page.locator('.card').nth(c.best).locator('a.btn').first().getAttribute('href');
     expect(href).toMatch(/^https:\/\/ru\.pathofexile\.com\/trade2\/search\/poe2\/Conquerors%20of%20Wraeclast\?q=/);
     // no request leaves the site, nothing is POSTed
-    const external = requests.filter((r) => !r.includes('://localhost:4173/'));
+    const origin = new URL(page.url()).origin;
+    const external = requests.filter((r) => !/^(blob|data):/.test(r.split(' ')[1]) && !r.split(' ')[1].startsWith(origin));
     expect(external).toEqual([]);
     expect(requests.filter((r) => !r.startsWith('GET '))).toEqual([]);
     // no horizontal scroll
