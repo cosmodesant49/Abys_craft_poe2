@@ -1,0 +1,170 @@
+// Downloads source data, keeps only what the site needs and writes public/data/poe2-ru.json.
+// Usage: tsx scripts/build-data.ts [--offline]   (--offline reads .cache/ instead of downloading)
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { normalizeTemplate } from '../src/text';
+import type { DataFile, ModRow, BaseRow, RuneRow, StatEntry } from '../src/types';
+
+const REPOE = 'https://raw.githubusercontent.com/repoe-fork/poe2/master/data';
+const EE2 = 'https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/ru';
+const SOURCES = {
+  mods: `${REPOE}/mods.json`,
+  base_items: `${REPOE}/base_items.json`,
+  ru_base_items: `${REPOE}/Russian/base_items.json`,
+  augments: `${REPOE}/augments.json`,
+  ru_item_classes: `${REPOE}/Russian/item_classes.json`,
+  stats: `${EE2}/stats.ndjson`,
+};
+const FILES: Record<keyof typeof SOURCES, string> = {
+  mods: 'mods.json',
+  base_items: 'base_items.json',
+  ru_base_items: 'ru_base_items.json',
+  augments: 'augments.json',
+  ru_item_classes: 'ru_item_classes.json',
+  stats: 'stats.ndjson',
+};
+const CACHE = path.resolve('.cache');
+const OUT = path.resolve('public/data/poe2-ru.json');
+const offline = process.argv.includes('--offline');
+
+async function get(name: keyof typeof SOURCES): Promise<string> {
+  const file = path.join(CACHE, FILES[name]);
+  if (!offline) {
+    const r = await fetch(SOURCES[name]);
+    if (!r.ok) throw new Error(`${SOURCES[name]}: HTTP ${r.status}`);
+    const t = await r.text();
+    await fs.mkdir(CACHE, { recursive: true });
+    await fs.writeFile(file, t);
+    return t;
+  }
+  return fs.readFile(file, 'utf8');
+}
+
+// Item classes we support -> trade category (from Exiled-Exchange-2 CATEGORY_TO_TRADE_ID, MIT).
+const TRADE_CATEGORY: Record<string, string> = {
+  Helmet: 'armour.helmet', 'Body Armour': 'armour.chest', Gloves: 'armour.gloves', Boots: 'armour.boots',
+  TowerShield: 'armour.towershield', Targe: 'armour.targe', CrestShield: 'armour.crestshield', Buckler: 'armour.buckler',
+  Focus: 'armour.focus', Quiver: 'armour.quiver',
+  Amulet: 'accessory.amulet', Ring: 'accessory.ring', Belt: 'accessory.belt',
+  'One Hand Sword': 'weapon.onesword', 'Two Hand Sword': 'weapon.twosword', 'One Hand Axe': 'weapon.oneaxe',
+  'Two Hand Axe': 'weapon.twoaxe', 'One Hand Mace': 'weapon.onemace', 'Two Hand Mace': 'weapon.twomace',
+  Bow: 'weapon.bow', Crossbow: 'weapon.crossbow', Wand: 'weapon.wand', Staff: 'weapon.staff', Warstaff: 'weapon.warstaff',
+  Sceptre: 'weapon.sceptre', Spear: 'weapon.spear', Flail: 'weapon.flail', Claw: 'weapon.claw', Dagger: 'weapon.dagger',
+  Talisman: 'weapon.talisman',
+};
+
+async function main() {
+  const [modsT, basesT, ruBasesT, augT, ruClsT, statsT] = await Promise.all(
+    (['mods', 'base_items', 'ru_base_items', 'augments', 'ru_item_classes', 'stats'] as const).map(get),
+  );
+  const ruClasses = JSON.parse(ruClsT) as Record<string, any>;
+  const classes: DataFile['classes'] = {};
+  for (const [cls, cat] of Object.entries(TRADE_CATEGORY)) {
+    const raw: string = ruClasses[cls]?.category ?? '';
+    classes[cls] = { ru: raw.replace(/\[[^|\]]*\|([^\]]*)\]/g, '$1').replace(/[\[\]]/g, ''), trade: cat };
+  }
+  const mods = JSON.parse(modsT) as Record<string, any>;
+  const bases = JSON.parse(basesT) as Record<string, any>;
+  const ruBases = JSON.parse(ruBasesT) as Record<string, any>;
+  const augments = JSON.parse(augT) as Record<string, any>;
+
+  // ---- bases
+  const baseRows: BaseRow[] = [];
+  const baseTags = new Set<string>();
+  for (const [id, b] of Object.entries(bases)) {
+    if (b.domain !== 'item' || b.release_state !== 'released' || !TRADE_CATEGORY[b.item_class]) continue;
+    const ru = ruBases[id]?.name;
+    if (!ru) continue;
+    const p = b.properties ?? {};
+    const req = b.requirements ?? {};
+    baseRows.push({
+      id,
+      en: b.name,
+      ru,
+      cls: b.item_class,
+      tags: b.tags,
+      ar: p.armour?.max ?? 0,
+      ev: p.evasion?.max ?? 0,
+      es: p.energy_shield?.max ?? 0,
+      req: [req.level ?? 0, req.strength ?? 0, req.dexterity ?? 0, req.intelligence ?? 0],
+      drop: b.drop_level ?? 0,
+    });
+    for (const t of b.tags) baseTags.add(t);
+  }
+
+  // ---- modifiers: regular item affixes + desecrated (abyss) affixes that can appear on equipment
+  const modRows: ModRow[] = [];
+  for (const [id, m] of Object.entries(mods)) {
+    if (m.domain !== 'item' && m.domain !== 'desecrated') continue;
+    if (m.generation_type !== 'prefix' && m.generation_type !== 'suffix') continue;
+    const sw = (m.spawn_weights as { tag: string; weight: number }[]).filter((w) => baseTags.has(w.tag) || w.tag.endsWith('_mod'));
+    if (!sw.some((w) => w.weight > 0)) continue;
+    if (!m.stats?.length) continue;
+    modRows.push({
+      id,
+      t: m.generation_type === 'prefix' ? 'p' : 's',
+      d: m.domain === 'desecrated' ? 1 : 0,
+      g: m.groups,
+      lvl: m.required_level ?? 1,
+      st: m.stats.map((s: any) => [s.id, s.min, s.max] as [string, number, number]),
+      sw: sw.map((w) => [w.tag, w.weight] as [string, number]),
+      ...(m.is_essence_only ? { ess: 1 } : {}),
+    });
+  }
+
+  // ---- runes that raise local armour/evasion/energy shield (Iron runes)
+  const runes: RuneRow[] = [];
+  for (const [id, a] of Object.entries(augments)) {
+    const arm = a.categories?.Armour;
+    if (!arm) continue;
+    const i = ((arm.stats ?? []) as any[]).findIndex((s) => s.id === 'local_armour_and_evasion_and_energy_shield_+%');
+    if (i < 0) continue;
+    const m = /(\d+)%/.exec(arm.stat_text[i]);
+    if (!m) continue;
+    runes.push({ id, ru: ruBases[id]?.name ?? bases[id]?.name ?? id, lvl: a.required_level ?? 0, pct: +m[1] });
+  }
+  runes.sort((a, b) => a.pct - b.pct);
+
+  // ---- russian text -> internal stat id -> trade ids
+  const stats: Record<string, StatEntry[]> = {};
+  const usedStatIds = new Set(modRows.flatMap((m) => m.st.map((s) => s[0])));
+  const add = (s: any) => {
+    if (!s.id || !s.matchers) return;
+    const ids = s.trade?.ids ?? {};
+    for (const mt of s.matchers) {
+      if (typeof mt.string !== 'string') continue;
+      const key = normalizeTemplate(mt.string);
+      const e: StatEntry = { s: s.id };
+      if (ids.explicit?.[0]) e.ex = ids.explicit[0];
+      if (ids.desecrated?.[0]) e.de = ids.desecrated[0];
+      if (mt.negate) e.neg = 1;
+      if (!usedStatIds.has(s.id) && !e.ex) continue;
+      (stats[key] ??= []).push(e);
+    }
+  };
+  for (const line of statsT.split('\n')) {
+    if (!line.trim()) continue;
+    const o = JSON.parse(line);
+    if (o.stats) o.stats.forEach(add);
+    else add(o);
+  }
+
+  const out: DataFile = {
+    built: new Date().toISOString(),
+    sources: SOURCES,
+    classes,
+    bases: baseRows,
+    mods: modRows,
+    runes,
+    stats,
+  };
+  await fs.mkdir(path.dirname(OUT), { recursive: true });
+  const json = JSON.stringify(out);
+  await fs.writeFile(OUT, json);
+  console.log(`bases=${baseRows.length} mods=${modRows.length} runes=${runes.length} stat templates=${Object.keys(stats).length} size=${(json.length / 1024).toFixed(0)}KB`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
