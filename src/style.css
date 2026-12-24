@@ -214,3 +214,10 @@ body > footer { padding-left: 16px; padding-right: 16px; }
 .cur.ess { padding: 3px; }
 .ess-icon { width: 30px; height: 30px; }
 .cr-cur-info > label.grow { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.bp { position: fixed; z-index: 50; overflow-y: auto; background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; box-shadow: 0 8px 24px #000c; }
+.bp-item { display: flex; align-items: center; gap: 10px; padding: 5px 10px; cursor: pointer; }
+.bp-item:hover, .bp-item.on { background: #4a3d24; }
+.bp-item img, .bp-noimg { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.bp-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.bp-name b { font-weight: 500; color: var(--text); }
+.bp-name small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

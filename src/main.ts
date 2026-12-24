@@ -8,6 +8,7 @@ import { parseLines, type ParsedLine } from './parse';
 import type { ModMatch } from './tiers';
 import { CraftPage } from './craft/page';
 import { iconImg } from './icons';
+import { installBasePicker } from './basepicker';
 
 // ---------- state
 const LS = 'poe2tier.settings.v1';
@@ -69,6 +70,7 @@ const craft = new CraftPage(craftRoot, () => {
   };
   inp.click();
 });
+installBasePicker(() => data);
 const isCraft = () => location.hash === '#craft';
 function route() {
   app.hidden = isCraft();
@@ -279,7 +281,7 @@ function baseBlock(): string {
     ${cur ? `<p class="sub">База: ${base}. Сейчас на предмете: ${shownNow}${item!.quality ? `, качество ${item!.quality}%` : ''}.</p>` : ''}
     ${sel}
     ${cur ? '<button class="btn ghost" id="b-tocraft">Открыть в крафте</button>' : ''}
-    <label class="basename">Название базы <input id="s-basename" list="dl-bases" placeholder="например, Шлем гладиатора" value="${esc(item?.baseName ?? '')}"></label>
+    <label class="basename">Название базы <input id="s-basename" data-basepick autocomplete="off" placeholder="например, Шлем гладиатора" value="${esc(item?.baseName ?? '')}"></label>
   </div>`;
 }
 
@@ -330,8 +332,7 @@ function results(): string {
 
 function datalists(): string {
   if (!data) return '';
-  const names = [...new Set(data.bases.map((b) => b.ru))].sort();
-  return `<datalist id="dl-bases">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="dl-stats"></datalist>`;
+  return '<datalist id="dl-stats"></datalist>';
 }
 
 let datalistHtml = '';

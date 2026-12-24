@@ -161,8 +161,7 @@ export class CraftPage {
       <p id="cr-status" class="meta" role="status">${esc(this.statusText)}</p>
       ${this.itemBlock()}
       ${this.item ? this.currencyBlock() + this.outcomeBlock() : ''}
-      ${this.assumptions()}
-      <datalist id="cr-bases">${[...new Set(d.bases.map((b) => b.ru))].sort().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
+      ${this.assumptions()}`;
     if (focus) document.getElementById(focus)?.focus();
   }
 
@@ -171,7 +170,7 @@ export class CraftPage {
     const head = `<section class="panel cr-item">
       <div class="cr-row">
         ${iconImg(it?.base)}
-        <label class="grow">База предмета<input id="cr-base" list="cr-bases" value="${esc(it?.base.ru ?? '')}" placeholder="например, Большой шлем стража"></label>
+        <label class="grow">База предмета<input id="cr-base" data-basepick autocomplete="off" value="${esc(it?.base.ru ?? '')}" placeholder="например, Большой шлем стража"></label>
         <label>Уровень предмета<input id="cr-ilvl" type="number" min="1" max="100" value="${it?.ilvl ?? 82}"></label>
         <label>Редкость<select id="cr-rarity" ${it ? '' : 'disabled'}>
           ${(['normal', 'magic', 'rare'] as Rarity[]).map((r) => `<option value="${r}" ${it?.rarity === r ? 'selected' : ''}>${{ normal: 'обычный', magic: 'магический', rare: 'редкий' }[r]}</option>`).join('')}

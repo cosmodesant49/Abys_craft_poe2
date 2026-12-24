@@ -104,3 +104,25 @@ test('craft: manual base, transmutation outcomes, apply and undo', async ({ page
   expect(sw).toBeLessThanOrEqual(0);
   await page.screenshot({ path: `test-results/craft-${test.info().project.name}.png`, fullPage: true });
 });
+
+test('base picker shows icons and sets the base', async ({ page }) => {
+  await page.goto('./#craft');
+  await expect(page.locator('footer')).toContainText('Данные собраны');
+  await page.locator('#cr-base').click();
+  await page.keyboard.type('шлем стр');
+  const opt = page.locator('.bp-item', { hasText: 'Большой шлем стража' }).first();
+  await expect(opt).toBeVisible();
+  await expect(opt.locator('img')).toHaveAttribute('src', /icons\/.+\.webp$/);
+  await expect(opt).toContainText('Guardian Greathelm');
+  await page.screenshot({ path: `test-results/basepicker-${test.info().project.name}.png` });
+  await opt.click();
+  await expect(page.locator('#cr-base')).toHaveValue('Большой шлем стража');
+  await expect(page.locator('.cr-item .base-icon')).toBeVisible();
+  await expect(page.locator('.bp')).toBeHidden();
+  // keyboard: arrows + Enter
+  await page.locator('#cr-base').fill('');
+  await page.keyboard.type('кольцо с руб');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cr-base')).toHaveValue('Кольцо с рубином');
+});
