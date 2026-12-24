@@ -211,3 +211,6 @@ body > footer { padding-left: 16px; padding-right: 16px; }
 .omens .chk { align-items: center; }
 .mi { width: 16px; height: 16px; flex: none; vertical-align: -3px; margin-right: 5px; }
 .cr-rem .mi { margin-left: 2px; }
+.cur.ess { padding: 3px; }
+.ess-icon { width: 30px; height: 30px; }
+.cr-cur-info > label.grow { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; color: var(--muted); }

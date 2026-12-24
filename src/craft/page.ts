@@ -226,7 +226,18 @@ export class CraftPage {
     };
     const avail = CURRENCIES.filter((c) => this.data!.cur[c.id]);
     const essence = avail.filter((c) => c.group === 'essence');
-    const essSel = `<select id="cr-ess" class="grow"><option value="">выберите эссенцию…</option>${essence.map((c) => `<option value="${c.id}" ${this.cur?.id === c.id ? 'selected' : ''}>${esc(this.name(c.id))}</option>`).join('')}</select>`;
+    const essTiers: [string, string][] = [['CurrencyLesserEssence', 'малые'], ['CurrencyEssence', 'обычные'], ['CurrencyGreaterEssence', 'большие'], ['CurrencyPerfectEssence', 'совершенные'], ['CurrencyCorruptedEssence', 'искажённые']];
+    const essBtn = (c: Currency) => {
+      const why = c.check(it, this.omens, essMod);
+      const name = this.name(c.id);
+      return `<button class="cur ess${this.cur?.id === c.id ? ' on' : ''}${why ? ' off' : ''}" data-cur="${c.id}" title="${esc(name + ' — ' + c.hint + (why ? ' — ' + why : ''))}" aria-label="${esc(name)}">${curIcon(this.data!, c.id, 'cur-icon ess-icon') || esc(name)}</button>`;
+    };
+    const essSel = essTiers
+      .map(([pre, title]) => {
+        const l = essence.filter((c) => c.id.startsWith(pre));
+        return l.length ? `<div class="cur-row"><span class="meta tiny">${title}</span>${l.map(essBtn).join('')}</div>` : '';
+      })
+      .join('');
     let omens = '';
     if (this.cur) {
       const c = this.cur;
@@ -249,7 +260,7 @@ export class CraftPage {
           return `<div class="cur-group"><span class="meta">${title}</span><div class="cur-row">${list.map(btn).join('')}</div></div>`;
         })
         .join('')}
-      <div class="cur-group"><span class="meta">Эссенции</span><div class="cr-row">${essSel}</div></div>
+      <div class="cur-group"><span class="meta">Эссенции <span class="tiny">(название — при наведении и в описании ниже)</span></span>${essSel}</div>
       ${omens}
     </section>`;
   }
@@ -522,9 +533,6 @@ export class CraftPage {
     } else if (t.id === 'cr-mode') {
       this.prefs.mode = t.value as Goal['mode'];
       this.savePrefs();
-    } else if (t.id === 'cr-ess') {
-      this.cur = CURRENCIES.find((c) => c.id === t.value) ?? null;
-      this.omens.clear();
     } else if (t.id === 'cr-essmod') {
       this.essMod = t.value || null;
     } else if (t.id === 'cr-echo') {
