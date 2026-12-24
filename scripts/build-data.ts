@@ -224,11 +224,40 @@ async function main() {
   await fs.writeFile(path.resolve('public/data/filter-ru.json'), JSON.stringify(filter.data));
   console.log(`filter: uniques=${filter.data.uniqueBases.reduce((a, b) => a + b.uniques.length, 0)} on ${filter.data.uniqueBases.length} bases, league=${filter.data.league} groups=${filter.data.groups.map((g) => `${g.key}:${g.items.length}`).join(' ')} 1div=${filter.data.rates.chaos}c`);
 
+  await downloadSounds();
   await downloadIcons(new Set([...baseRows.map((b) => b.ic).filter((x): x is string => !!x), ...Object.values(curIc), ...filter.icons]));
   await fs.mkdir(path.dirname(OUT), { recursive: true });
   const json = JSON.stringify(out);
   await fs.writeFile(OUT, json);
   console.log(`bases=${baseRows.length} mods=${modRows.length} runes=${runes.length} stat templates=${Object.keys(stats).length} size=${(json.length / 1024).toFixed(0)}KB`);
+}
+
+// NeverSink's PoE2 filter custom sounds (MIT): served by the site for preview and the "filter + sounds" zip
+const NS_RAW = 'https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main';
+const NS_SOUND_FILES = ['6veryvaluable.mp3', '1maybevaluable.mp3', '2currency.mp3', '3uniques.mp3', '4maps.mp3', '5highmaps.mp3', '7chancing.mp3', '12leveling.mp3'];
+async function downloadSounds() {
+  const outDir = path.resolve('public/sounds');
+  await fs.mkdir(outDir, { recursive: true });
+  const items: [string, string][] = [
+    ...NS_SOUND_FILES.map((f) => [f, `${NS_RAW}/${encodeURIComponent('(STYLE) CUSTOMSOUNDS')}/${f}`] as [string, string]),
+    ['LICENSE-NeverSink.txt', `${NS_RAW}/LICENSE`],
+  ];
+  for (const [name, url] of items) {
+    const cache = path.join(CACHE, 'sounds', name);
+    let buf: Buffer;
+    try {
+      buf = await fs.readFile(cache);
+    } catch {
+      if (offline) throw new Error(`sound ${name} is not cached`);
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+      buf = Buffer.from(await r.arrayBuffer());
+      await fs.mkdir(path.dirname(cache), { recursive: true });
+      await fs.writeFile(cache, buf);
+    }
+    await fs.writeFile(path.join(outDir, name), buf);
+  }
+  console.log(`sounds: ${NS_SOUND_FILES.length} + licence`);
 }
 
 function iconOf(b: any, files: Set<string>): { ic?: string } {

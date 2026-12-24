@@ -162,3 +162,24 @@ test('craft: currency buttons show chaos prices', async ({ page }) => {
   await page.locator('#cr-base').dispatchEvent('change');
   await expect(page.locator('[data-cur="CurrencyAddModToRare"] .price')).toContainText('хаос.', { timeout: 30000 });
 });
+
+test('loot filter: NeverSink sounds play and the zip contains filter + sounds', async ({ page }) => {
+  await page.goto('./#filter');
+  await expect(page.locator('#fl-strict')).toBeVisible({ timeout: 30000 });
+  const audio: string[] = [];
+  page.on('request', (r) => { if (r.url().endsWith('.mp3')) audio.push(r.url()); });
+  await page.locator('summary', { hasText: 'Звуки NeverSink' }).click();
+  await page.locator('[data-playfile="6veryvaluable.mp3"]').click();
+  await expect.poll(() => audio.length).toBeGreaterThan(0);
+  await page.locator('[data-toggle]').first().click();
+  await expect(page.locator('[data-csnd]').first()).toHaveValue('6veryvaluable.mp3');
+  await page.locator('[data-play]').first().click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#fl-zip')]);
+  expect(dl.suggestedFilename()).toMatch(/\.zip$/);
+  const buf = Buffer.concat(await (await dl.createReadStream()).toArray());
+  expect(buf.length).toBeGreaterThan(100000);
+  const s = buf.toString('latin1');
+  expect(s).toContain('6veryvaluable.mp3');
+  expect(s).toContain('LICENSE-NeverSink.txt');
+  expect(s).toContain('CustomAlertSoundOptional');
+});

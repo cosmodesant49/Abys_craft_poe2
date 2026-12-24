@@ -67,23 +67,30 @@ export function tierOf(chaos: number | undefined): string {
   return TIERS.find((t) => chaos >= t.min)!.key;
 }
 
+/** NeverSink custom sound (Optional: the game falls back to PlayAlertSound if the file is not next to the filter) */
+function ns(file: string, vol: number): Style['custom'] {
+  return { file, vol, optional: true };
+}
+
 const STYLE: Record<string, Style> = {
-  S: { font: 45, text: [255, 255, 255, 255], border: [255, 255, 255, 255], bg: [205, 35, 35, 255], sound: { id: 6, vol: 300 }, icon: { size: 0, colour: 'Red', shape: 'Star' }, beam: { colour: 'Red', temp: false } },
-  A: { font: 42, text: [25, 20, 10, 255], border: [25, 20, 10, 255], bg: [240, 140, 40, 255], sound: { id: 1, vol: 250 }, icon: { size: 1, colour: 'Orange', shape: 'Diamond' }, beam: { colour: 'Orange', temp: false } },
-  B: { font: 38, text: [25, 20, 10, 255], border: [25, 20, 10, 255], bg: [235, 205, 95, 255], sound: { id: 2, vol: 200 }, icon: { size: 1, colour: 'Yellow', shape: 'Circle' }, beam: { colour: 'Yellow', temp: true } },
+  S: { font: 45, text: [255, 255, 255, 255], border: [255, 255, 255, 255], bg: [205, 35, 35, 255], sound: { id: 6, vol: 300 }, custom: ns('6veryvaluable.mp3', 300), icon: { size: 0, colour: 'Red', shape: 'Star' }, beam: { colour: 'Red', temp: false } },
+  A: { font: 42, text: [25, 20, 10, 255], border: [25, 20, 10, 255], bg: [240, 140, 40, 255], sound: { id: 1, vol: 250 }, custom: ns('1maybevaluable.mp3', 300), icon: { size: 1, colour: 'Orange', shape: 'Diamond' }, beam: { colour: 'Orange', temp: false } },
+  B: { font: 38, text: [25, 20, 10, 255], border: [25, 20, 10, 255], bg: [235, 205, 95, 255], sound: { id: 2, vol: 200 }, custom: ns('2currency.mp3', 250), icon: { size: 1, colour: 'Yellow', shape: 'Circle' }, beam: { colour: 'Yellow', temp: true } },
   C: { font: 35, text: [235, 205, 140, 255], border: [235, 205, 140, 255], bg: [35, 30, 25, 235], icon: { size: 2, colour: 'Yellow', shape: 'Kite' } },
   D: { font: 31, text: [200, 185, 145, 255], bg: [20, 18, 15, 210] },
   E: { font: 27, text: [150, 140, 120, 255], bg: [0, 0, 0, 180] },
-  uniqueTop: { font: 45, text: [255, 255, 255, 255], border: [255, 140, 40, 255], bg: [175, 95, 30, 255], sound: { id: 3, vol: 300 }, icon: { size: 0, colour: 'Brown', shape: 'Star' }, beam: { colour: 'Brown', temp: false } },
-  unique: { font: 40, text: [190, 110, 45, 255], border: [190, 110, 45, 255], bg: [25, 15, 5, 240], sound: { id: 3, vol: 200 }, icon: { size: 1, colour: 'Brown', shape: 'Star' }, beam: { colour: 'Brown', temp: false } },
-  wayTop: { font: 42, text: [255, 255, 255, 255], border: [255, 255, 255, 255], bg: [60, 40, 120, 255], sound: { id: 4, vol: 220 }, icon: { size: 1, colour: 'White', shape: 'Square' }, beam: { colour: 'White', temp: true } },
-  way: { font: 36, text: [210, 200, 255, 255], border: [210, 200, 255, 255], bg: [30, 20, 60, 230], icon: { size: 2, colour: 'White', shape: 'Square' } },
+  uniqueTop: { font: 45, text: [255, 255, 255, 255], border: [255, 140, 40, 255], bg: [175, 95, 30, 255], sound: { id: 3, vol: 300 }, custom: ns('6veryvaluable.mp3', 300), icon: { size: 0, colour: 'Brown', shape: 'Star' }, beam: { colour: 'Brown', temp: false } },
+  unique: { font: 40, text: [190, 110, 45, 255], border: [190, 110, 45, 255], bg: [25, 15, 5, 240], sound: { id: 3, vol: 200 }, custom: ns('3uniques.mp3', 300), icon: { size: 1, colour: 'Brown', shape: 'Star' }, beam: { colour: 'Brown', temp: false } },
+  wayTop: { font: 42, text: [255, 255, 255, 255], border: [255, 255, 255, 255], bg: [60, 40, 120, 255], sound: { id: 4, vol: 220 }, custom: ns('5highmaps.mp3', 300), icon: { size: 1, colour: 'White', shape: 'Square' }, beam: { colour: 'White', temp: true } },
+  way: { font: 36, text: [210, 200, 255, 255], border: [210, 200, 255, 255], bg: [30, 20, 60, 230], custom: ns('4maps.mp3', 250), icon: { size: 2, colour: 'White', shape: 'Square' } },
   gem: { font: 36, text: [40, 220, 190, 255], border: [40, 220, 190, 255], bg: [10, 35, 35, 235], sound: { id: 5, vol: 150 }, icon: { size: 2, colour: 'Cyan', shape: 'Triangle' } },
   jewel: { font: 38, text: [130, 220, 255, 255], border: [130, 220, 255, 255], bg: [10, 25, 45, 240], icon: { size: 1, colour: 'Blue', shape: 'Hexagon' } },
   flask: { font: 32, text: [170, 230, 170, 255], bg: [15, 30, 15, 220] },
   rareJew: { font: 38, text: [255, 230, 110, 255], border: [255, 230, 110, 255], bg: [40, 30, 10, 240], icon: { size: 2, colour: 'Yellow', shape: 'Circle' } },
   rareTop: { font: 36, text: [255, 230, 110, 255], border: [200, 170, 80, 255], bg: [25, 20, 10, 230] },
   rare: { font: 32, text: [255, 230, 110, 255], bg: [0, 0, 0, 200] },
+  magicTop: { font: 36, text: [140, 140, 255, 255], border: [140, 140, 255, 255], bg: [10, 10, 40, 230], icon: { size: 2, colour: 'Blue', shape: 'Circle' } },
+  magic80: { font: 33, text: [140, 140, 255, 255], border: [90, 90, 180, 255], bg: [5, 5, 25, 220] },
   magic: { font: 30, text: [130, 130, 255, 255], bg: [0, 0, 0, 180] },
   normal: { font: 28, text: [200, 200, 200, 255], bg: [0, 0, 0, 160] },
   hidden: { font: 18, text: [130, 125, 115, 200], bg: [0, 0, 0, 120] },
@@ -146,6 +153,9 @@ export function defaultRules(d: FilterData, strict: number): Rule[] {
   add('Экипировка', 'Кампания: редкие', strict < 2, [camp, { key: 'Rarity', vals: ['Rare'] }], STYLE.rare);
   add('Экипировка', 'Редкие, уровень предмета 82+', strict < 5, [{ key: 'Rarity', vals: ['Rare'] }, { key: 'ItemLevel', op: '>=', vals: ['82'] }], STYLE.rareTop);
   add('Экипировка', 'Редкие', strict < 2, [{ key: 'Rarity', vals: ['Rare'] }], STYLE.rare);
+  // magic bases of high item level (owner's request: 80 and 82)
+  add('Экипировка', 'Магические, уровень предмета 82+', strict < 4, [{ key: 'Rarity', vals: ['Magic'] }, { key: 'ItemLevel', op: '>=', vals: ['82'] }], STYLE.magicTop);
+  add('Экипировка', 'Магические, уровень предмета 80–81', strict < 4, [{ key: 'Rarity', vals: ['Magic'] }, { key: 'ItemLevel', op: '>=', vals: ['80'] }], STYLE.magic80);
   add('Экипировка', 'Кампания: магические', strict < 2, [camp, { key: 'Rarity', vals: ['Magic'] }], STYLE.magic);
   add('Экипировка', 'Магические', strict < 2, [{ key: 'Rarity', vals: ['Magic'] }], STYLE.magic);
   add('Экипировка', 'Кампания: обычные', strict < 2, [camp, { key: 'Rarity', vals: ['Normal'] }], STYLE.normal);

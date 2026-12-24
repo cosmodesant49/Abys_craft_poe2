@@ -70,8 +70,8 @@ describe('default rules', () => {
   it('equipment: strictness hides normal/magic in maps, campaign keeps them', () => {
     const strict = defaultRules(fd, 3);
     const helmet = { base: 'Guardian Greathelm', cls: 'Helmets' };
-    expect(matchItem(strict, probe({ ...helmet, rarity: 'Magic', area: 80 })).show).toBe(false);
-    expect(matchItem(strict, probe({ ...helmet, rarity: 'Magic', area: 30 })).show).toBe(false);
+    expect(matchItem(strict, probe({ ...helmet, rarity: 'Magic', area: 80, ilvl: 70 })).show).toBe(false);
+    expect(matchItem(strict, probe({ ...helmet, rarity: 'Magic', area: 30, ilvl: 40 })).show).toBe(false);
     expect(matchItem(defaultRules(fd, 1), probe({ ...helmet, rarity: 'Magic', area: 30 })).show).toBe(true);
     const dearBase = fd.uniqueBases.find((b) => b.max >= 5)!.base;
     expect(matchItem(strict, probe({ base: dearBase, rarity: 'Unique' })).show).toBe(true);
@@ -121,7 +121,8 @@ Hide
     expect(r[0].title).toBe('Divine');
     expect(r[0].conds[1]).toEqual({ key: 'BaseType', op: '==', vals: ['Divine Orb', 'Mirror of Kalandra'] });
     expect(r[0].style).toMatchObject({ font: 45, text: [255, 0, 0, 255], sound: { id: 6, vol: 300 }, icon: { size: 0, colour: 'Red', shape: 'Star' }, beam: { colour: 'Red', temp: true } });
-    expect(r[0].extra).toEqual(['CustomAlertSound "divine.mp3"']);
+    expect(r[0].style.custom).toEqual({ file: 'divine.mp3', vol: 100, optional: false });
+    expect(r[0].extra).toBeUndefined();
     expect(r[1].cont).toBe(true);
     expect(r[1].style.bg).toEqual([0, 0, 0, 100]);
     // Continue: style of rule 2 merges, final decision by rule 3
@@ -129,7 +130,7 @@ Hide
     expect(m.show).toBe(false);
     expect(m.chain).toHaveLength(2);
     expect(m.style.bg).toEqual([0, 0, 0, 100]);
-    expect(toFilterText(r, [])).toContain('CustomAlertSound "divine.mp3"');
+    expect(toFilterText(r, [])).toContain('CustomAlertSound "divine.mp3" 100');
   });
 
   it('chaos formatting', () => {
@@ -181,5 +182,46 @@ describe('owner preset and uniques', () => {
     expect(matchItem(defaultRules(fd, 0), probe({ base: cheap.base, rarity: 'Unique' })).show).toBe(true);
     expect(fd.uniqueBases.flatMap((b) => b.uniques).some((u) => /^[A-Z_ ]+$/.test(u.en))).toBe(false);
     expect(dear.uniques[0].ru).toBeTruthy();
+  });
+});
+
+describe('magic item level rules', () => {
+  it('semistrict shows magic items of item level 80 and 82+, hides lower', () => {
+    const r = defaultRules(fd, 2);
+    const m = (ilvl: number) => matchItem(r, probe({ base: 'X', cls: 'Helmets', rarity: 'Magic', ilvl, area: 80 }));
+    expect(m(79).show).toBe(false);
+    expect(m(80).show).toBe(true);
+    expect(m(80).rule?.title).toContain('80');
+    expect(m(82).show).toBe(true);
+    expect(m(82).rule?.title).toContain('82');
+    expect(m(82).style.font).toBeGreaterThan(m(80).style.font!);
+  });
+});
+
+import { makeZip, crc32 } from '../src/filter/zip';
+describe('sounds and zip', () => {
+  it('loud rules use NeverSink sounds with a game-sound fallback', () => {
+    const text = toFilterText(defaultRules(fd, 2), []);
+    expect(text).toMatch(/CustomAlertSoundOptional "6veryvaluable\.mp3" 300/);
+    expect(text).toMatch(/CustomAlertSoundOptional "3uniques\.mp3" 300/);
+    const back = parseFilter(text);
+    expect(back[0].style.custom).toEqual({ file: '6veryvaluable.mp3', vol: 300, optional: true });
+    expect(back[0].style.sound).toEqual({ id: 6, vol: 300 });
+  });
+
+  it('zip: valid stored archive', () => {
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
+    const a = new TextEncoder().encode('hello filter');
+    const b = new Uint8Array([1, 2, 3, 255]);
+    const z = makeZip([{ name: 'a.filter', data: a }, { name: 'b.mp3', data: b }]);
+    const dv = new DataView(z.buffer);
+    expect(dv.getUint32(0, true)).toBe(0x04034b50);
+    expect(dv.getUint32(14, true)).toBe(crc32(a));
+    expect(new TextDecoder().decode(z.slice(30 + 8, 30 + 8 + a.length))).toBe('hello filter');
+    const end = z.length - 22;
+    expect(dv.getUint32(end, true)).toBe(0x06054b50);
+    expect(dv.getUint16(end + 10, true)).toBe(2);
+    const cdOff = dv.getUint32(end + 16, true);
+    expect(dv.getUint32(cdOff, true)).toBe(0x02014b50);
   });
 });

@@ -27,6 +27,8 @@ export interface Style {
   border?: RGBA;
   bg?: RGBA;
   sound?: { id: number; vol: number };
+  /** CustomAlertSound(Optional) file name (next to the .filter) and volume 0-300 */
+  custom?: { file: string; vol: number; optional: boolean };
   icon?: { size: 0 | 1 | 2; colour: Colour; shape: Shape };
   beam?: { colour: Colour; temp: boolean };
 }
@@ -54,7 +56,7 @@ export interface Rule {
   extra?: string[];
 }
 
-const STYLE_KEYS = new Set(['SetFontSize', 'SetTextColor', 'SetBorderColor', 'SetBackgroundColor', 'PlayAlertSound', 'PlayAlertSoundPositional', 'MinimapIcon', 'PlayEffect']);
+const STYLE_KEYS = new Set(['SetFontSize', 'SetTextColor', 'SetBorderColor', 'SetBackgroundColor', 'PlayAlertSound', 'PlayAlertSoundPositional', 'MinimapIcon', 'PlayEffect', 'CustomAlertSound', 'CustomAlertSoundOptional']);
 /** conditions whose values are names (quoted on export) */
 const QUOTED = new Set(['Class', 'BaseType', 'HasExplicitMod', 'HasEnchantment', 'HasImplicitMod']);
 
@@ -75,6 +77,8 @@ export function styleLines(s: Style): string[] {
   if (s.border) out.push(`SetBorderColor ${rgba(s.border)}`);
   if (s.bg) out.push(`SetBackgroundColor ${rgba(s.bg)}`);
   if (s.sound) out.push(`PlayAlertSound ${s.sound.id} ${s.sound.vol}`);
+  // custom file overrides PlayAlertSound; the Optional form falls back to it when the file is missing
+  if (s.custom) out.push(`${s.custom.optional ? 'CustomAlertSoundOptional' : 'CustomAlertSound'} "${s.custom.file.replace(/"/g, '')}" ${s.custom.vol}`);
   if (s.icon) out.push(`MinimapIcon ${s.icon.size} ${s.icon.colour} ${s.icon.shape}`);
   if (s.beam) out.push(`PlayEffect ${s.beam.colour}${s.beam.temp ? ' Temp' : ''}`);
   return out;
@@ -156,7 +160,9 @@ export function parseFilter(text: string): Rule[] {
       else if (head === 'SetTextColor') s.text = colour(a, 255);
       else if (head === 'SetBorderColor') s.border = colour(a, 255);
       else if (head === 'SetBackgroundColor') s.bg = colour(a, 240);
-      else if (head.startsWith('PlayAlertSound')) {
+      else if (head === 'CustomAlertSound' || head === 'CustomAlertSoundOptional') {
+        if (a[0] && a[0] !== 'None') s.custom = { file: a[0], vol: num(a[1], 100), optional: head === 'CustomAlertSoundOptional' };
+      } else if (head.startsWith('PlayAlertSound')) {
         if (a[0] !== 'None') s.sound = { id: num(a[0], 1), vol: num(a[1], 50) };
       } else if (head === 'MinimapIcon') {
         const size = num(a[0], -1);

@@ -289,3 +289,6 @@ body > footer { padding-left: 16px; padding-right: 16px; }
 .fl-ubase li.dear span { color: #e0a060; }
 .fl-ubase li.cheap { opacity: .65; }
 @media (max-width: 600px) { .fl-ubases { grid-template-columns: 1fr; } }
+.fl-sounds { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.fl-grid small { color: var(--muted); font-size: 11px; }
+.fl-snd { cursor: help; }

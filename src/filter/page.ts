@@ -6,8 +6,10 @@ import {
 } from './model';
 import { defaultRules, STRICTNESS, TIERS, UNIQUE_MIN, UNIQUE_TOP, type FilterData, type FilterItem, type UniqueBase } from './defaults';
 import type { DataFile } from '../types';
+import { NS_SOUNDS, playSound, soundBase } from './sounds';
+import { makeZip } from './zip';
 
-const LS = 'poe2tier.filter.v3';
+const LS = 'poe2tier.filter.v5';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export function fmtChaos(c: number | undefined): string {
@@ -127,16 +129,21 @@ export class FilterPage {
       <p>Выберите строгость, при желании поправьте правила и цвета, скачайте файл и положите его в папку игры. Цены — с poe.ninja, лига «${esc(fd.league)}»: 1 божественная = ${fd.rates.chaos.toFixed(1).replace('.', ',')} хаоса.</p></header>
       <section class="panel fl-bar">
         <label>Строгость<select id="fl-strict">${STRICTNESS.map((s, i) => `<option value="${i}" ${i === this.strict ? 'selected' : ''}>${i}. ${s}</option>`).join('')}</select></label>
-        <button class="btn" id="fl-download">Скачать .filter</button>
+        <button class="btn" id="fl-zip" title="архив: фильтр и звуки NeverSink — распакуйте в папку фильтров игры">Скачать фильтр + звуки (zip)</button>
+        <button class="btn ghost" id="fl-download">Только .filter</button>
         <label class="btn ghost fl-import">Загрузить свой .filter<input type="file" id="fl-file" accept=".filter,.txt" hidden></label>
         <button class="btn ghost" id="fl-reset">Сбросить к пресету</button>
         ${this.msg ? `<p class="meta fl-msg">${esc(this.msg)}</p>` : ''}
         <details class="raw"><summary>Как установить</summary><ol>
-          <li>Нажмите «Скачать .filter».</li>
-          <li>Положите файл в папку <code>Документы\\My Games\\Path of Exile 2</code> (точное место открывает кнопка папки в настройках фильтров игры; не в подпапку <code>onlinefilters</code>).</li>
+          <li>Нажмите «Скачать фильтр + звуки (zip)» и распакуйте архив (фильтр и mp3-файлы должны лежать рядом).</li>
+          <li>Положите файлы в папку <code>Документы\\My Games\\Path of Exile 2</code> (точное место открывает кнопка папки в настройках фильтров игры; не в подпапку <code>onlinefilters</code>).</li>
           <li>В игре: Esc → Настройки → Игра → Фильтр предметов → выберите файл.</li>
           <li>Названия предметов в файле — английские, как во всех популярных фильтрах; на странице показаны русские.</li>
         </ol></details>
+        <details class="raw"><summary>Звуки NeverSink — прослушать</summary>
+          <p class="meta">Звуки из фильтра NeverSink для PoE2 (лицензия MIT, © 2026 NeverSink, <a href="${soundBase()}LICENSE-NeverSink.txt" target="_blank" rel="noopener">текст лицензии</a>). Игровые звуки №1–16 хранятся внутри игры — прослушать их можно только в ней; если mp3 не положить рядом с фильтром, игра сыграет игровой звук правила.</p>
+          <div class="fl-sounds">${NS_SOUNDS.map((x) => `<button class="btn small ghost" data-playfile="${x.file}">▶ ${esc(x.ru.replace('NeverSink: ', ''))}</button>`).join('')}</div>
+        </details>
       </section>
       ${this.probeBlock()}
       ${cats.map((c) => this.catBlock(c)).join('')}`;
@@ -152,7 +159,12 @@ export class FilterPage {
     const size = Math.round(10 + ((s.font ?? 32) - 18) * 0.42);
     const icon = s.icon ? `<span class="fl-mm" title="значок на миникарте: ${esc(SHAPE_RU[s.icon.shape] ?? s.icon.shape)}, ${esc(COLOUR_RU[s.icon.colour] ?? s.icon.colour)}" style="color:${COLOUR_CSS[s.icon.colour]}">${shapeSvg(s.icon.shape, 14 - s.icon.size * 3)}</span>` : '';
     const beam = s.beam ? `<span class="fl-beam" title="луч: ${esc(COLOUR_RU[s.beam.colour])}${s.beam.temp ? ', временный' : ''}" style="background:${COLOUR_CSS[s.beam.colour]}"></span>` : '';
-    const sound = s.sound ? `<span class="fl-snd" title="звук ${s.sound.id}, громкость ${s.sound.vol}">♪${s.sound.id}</span>` : '';
+    const nsName = s.custom ? NS_SOUNDS.find((x) => x.file === s.custom!.file)?.ru ?? s.custom.file : '';
+    const sound = s.custom
+      ? `<span class="fl-snd" title="${esc(nsName)}, громкость ${s.custom.vol}">♪</span>`
+      : s.sound
+        ? `<span class="fl-snd" title="звук игры ${s.sound.id}, громкость ${s.sound.vol}">♪${s.sound.id}</span>`
+        : '';
     return `<span class="fl-label-wrap${hidden ? ' hid' : ''}">${beam}<span class="fl-label" style="font-size:${size}px;color:${css(s.text ?? [200, 200, 200, 255])};background:${css(s.bg ?? [0, 0, 0, 200])};border-color:${css(s.border)}">${esc(text)}</span>${icon}${sound}</span>`;
   }
 
@@ -260,8 +272,12 @@ export class FilterPage {
       <div class="fl-grid">
         <label>Размер шрифта: <b>${s.font ?? 32}</b><input type="range" min="1" max="45" data-font="${r.id}" value="${s.font ?? 32}"></label>
         ${colourRow('text', 'Текст', 255)}${colourRow('border', 'Рамка', 255)}${colourRow('bg', 'Фон', 240)}
-        <label>Звук<span class="fl-inline">${sel('snd', Array.from({ length: 16 }, (_, i) => String(i + 1)), s.sound ? String(s.sound.id) : undefined, {}, 'нет')}
-          <input type="range" min="0" max="300" data-vol="${r.id}" value="${s.sound?.vol ?? 100}" ${s.sound ? '' : 'disabled'} title="громкость"></span></label>
+        <label>Звук NeverSink<span class="fl-inline"><select data-csnd="${r.id}"><option value="">нет</option>${NS_SOUNDS.map((x) => `<option value="${x.file}" ${s.custom?.file === x.file ? 'selected' : ''}>${esc(x.ru.replace('NeverSink: ', ''))}</option>`).join('')}${s.custom && !NS_SOUNDS.some((x) => x.file === s.custom!.file) ? `<option value="${esc(s.custom.file)}" selected>${esc(s.custom.file)}</option>` : ''}</select>
+          <button class="btn small ghost" data-play="${r.id}" ${s.custom ? '' : 'disabled'} title="прослушать">▶</button>
+          <input type="range" min="0" max="300" data-cvol="${r.id}" value="${s.custom?.vol ?? 300}" ${s.custom ? '' : 'disabled'} title="громкость"></span></label>
+        <label>Звук игры (запасной)<span class="fl-inline">${sel('snd', Array.from({ length: 16 }, (_, i) => String(i + 1)), s.sound ? String(s.sound.id) : undefined, {}, 'нет')}
+          <input type="range" min="0" max="300" data-vol="${r.id}" value="${s.sound?.vol ?? 100}" ${s.sound ? '' : 'disabled'} title="громкость"></span>
+          <small>прослушать можно только в игре</small></label>
         <label>Значок на миникарте<span class="fl-inline">
           <select data-isize="${r.id}"><option value="">нет</option>${['0', '1', '2'].map((x) => `<option value="${x}" ${s.icon && String(s.icon.size) === x ? 'selected' : ''}>${['крупный', 'средний', 'мелкий'][+x]}</option>`).join('')}</select>
           ${sel('icol', ICON_COLOURS, s.icon?.colour, COLOUR_RU)}${sel('ishape', ICON_SHAPES, s.icon?.shape, SHAPE_RU)}</span></label>
@@ -344,6 +360,13 @@ export class FilterPage {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, a[data-goto]');
     if (!t || !this.fd) return;
     if (t.id === 'fl-download') return this.download();
+    if (t.id === 'fl-zip') return void this.downloadZip();
+    if (t.dataset.playfile) return playSound(t.dataset.playfile, 300);
+    if (t.dataset.play) {
+      const c = this.rule(t.dataset.play)?.style.custom;
+      if (c) playSound(c.file, c.vol);
+      return;
+    }
     if (t.id === 'fl-reset') {
       if (this.custom && !confirm('Сбросить все правки и вернуть стандартные правила?')) return;
       this.rules = defaultRules(this.fd, this.strict);
@@ -392,6 +415,33 @@ export class FilterPage {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  /** .filter plus the NeverSink sounds it uses and their licence, as one zip */
+  private async downloadZip() {
+    const text = toFilterText(this.rules, this.header());
+    const name = `poe2-ru-${['soft', 'normal', 'semistrict', 'strict', 'verystrict', 'uber'][this.strict]}`;
+    const used = new Set(this.rules.map((r) => r.style.custom?.file).filter((f): f is string => !!f && NS_SOUNDS.some((x) => x.file === f)));
+    const files: { name: string; data: Uint8Array }[] = [{ name: `${name}.filter`, data: new TextEncoder().encode(text) }];
+    try {
+      for (const f of [...used, 'LICENSE-NeverSink.txt']) {
+        const r = await fetch(soundBase() + encodeURIComponent(f));
+        if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
+        files.push({ name: f, data: new Uint8Array(await r.arrayBuffer()) });
+      }
+    } catch (e) {
+      this.msg = `Не удалось скачать звуки (${(e as Error).message}). Скачан только фильтр — игра будет играть запасные игровые звуки.`;
+      this.render();
+      return this.download();
+    }
+    const blob = new Blob([makeZip(files)], { type: 'application/zip' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}.zip`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   private setColour(r: Rule, key: 'text' | 'border' | 'bg', hexv?: string, alpha?: number) {
     const cur = r.style[key];
     r.style[key] = fromHex(hexv ?? hex(cur, '#000000'), alpha ?? cur?.[3] ?? 255);
@@ -401,7 +451,7 @@ export class FilterPage {
     const t = e.target as HTMLInputElement;
     if (!this.fd) return;
     const ds = t.dataset;
-    const id = ds.act ?? ds.font ?? ds.snd ?? ds.vol ?? ds.isize ?? ds.icol ?? ds.ishape ?? ds.beam ?? ds.temp ?? ds.conds ?? ds.move ?? ds.umove ?? (ds.on ?? ds.col ?? ds.alpha)?.split(':')[0];
+    const id = ds.act ?? ds.font ?? ds.snd ?? ds.csnd ?? ds.cvol ?? ds.vol ?? ds.isize ?? ds.icol ?? ds.ishape ?? ds.beam ?? ds.temp ?? ds.conds ?? ds.move ?? ds.umove ?? (ds.on ?? ds.col ?? ds.alpha)?.split(':')[0];
     const r = id ? this.rule(id) : undefined;
     if (t.id === 'fl-strict') {
       const v = +t.value;
@@ -440,6 +490,10 @@ export class FilterPage {
       const s = r.style;
       if (ds.act) r.action = t.value as Rule['action'];
       else if (ds.snd !== undefined) s.sound = t.value ? { id: +t.value, vol: s.sound?.vol ?? 100 } : undefined;
+      else if (ds.csnd !== undefined) {
+        s.custom = t.value ? { file: t.value, vol: s.custom?.vol ?? 300, optional: true } : undefined;
+        if (s.custom) playSound(s.custom.file, s.custom.vol);
+      }
       else if (ds.isize !== undefined) s.icon = t.value === '' ? undefined : { size: +t.value as 0 | 1 | 2, colour: s.icon?.colour ?? 'White', shape: s.icon?.shape ?? 'Circle' };
       else if (ds.icol && s.icon) s.icon.colour = t.value as Colour;
       else if (ds.ishape && s.icon) s.icon.shape = t.value as Shape;
@@ -472,7 +526,7 @@ export class FilterPage {
           dest.vals.push(en);
           this.msg = `«${this.itemRu(en)}» перенесён в тир ${t.value}.`;
         }
-      } else if (ds.font || ds.vol || ds.col || ds.alpha) return; // handled live in onInput
+      } else if (ds.font || ds.vol || ds.cvol || ds.col || ds.alpha) return; // handled live in onInput
       this.edited();
     } else return;
     this.render();
@@ -493,11 +547,12 @@ export class FilterPage {
       this.timer = window.setTimeout(() => this.render(), 150);
       return;
     }
-    const id = ds.font ?? ds.vol ?? (ds.col ?? ds.alpha)?.split(':')[0];
+    const id = ds.font ?? ds.vol ?? ds.cvol ?? (ds.col ?? ds.alpha)?.split(':')[0];
     const r = id ? this.rule(id) : undefined;
     if (!r) return;
     if (ds.font) r.style.font = +t.value;
     else if (ds.vol && r.style.sound) r.style.sound.vol = +t.value;
+    else if (ds.cvol && r.style.custom) r.style.custom.vol = +t.value;
     else if (ds.col) this.setColour(r, ds.col.split(':')[1] as 'text', t.value);
     else if (ds.alpha) this.setColour(r, ds.alpha.split(':')[1] as 'text', undefined, +t.value);
     this.edited();
