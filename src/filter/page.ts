@@ -7,7 +7,7 @@ import {
 import { defaultRules, STRICTNESS, TIERS, UNIQUE_MIN, UNIQUE_TOP, type FilterData, type FilterItem, type UniqueBase } from './defaults';
 import type { DataFile } from '../types';
 
-const LS = 'poe2tier.filter.v2';
+const LS = 'poe2tier.filter.v3';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export function fmtChaos(c: number | undefined): string {

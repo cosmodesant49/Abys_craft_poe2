@@ -29,7 +29,7 @@ export const TIERS: { key: string; min: number; ru: string; hideFrom: number }[]
   { key: 'S', min: 20, ru: 'S — от 20 хаосов', hideFrom: 99 },
   { key: 'A', min: 5, ru: 'A — от 5 хаосов', hideFrom: 99 },
   { key: 'B', min: 1, ru: 'B — от 1 хаоса', hideFrom: 99 },
-  { key: 'C', min: 0.25, ru: 'C — от 0,25 хаоса', hideFrom: 5 },
+  { key: 'C', min: 0.25, ru: 'C — от 0,25 хаоса', hideFrom: 2 },
   { key: 'D', min: 0.05, ru: 'D — от 0,05 хаоса', hideFrom: 2 },
   { key: 'E', min: -1, ru: 'E — дешевле', hideFrom: 2 },
 ];
@@ -41,7 +41,7 @@ export const PINNED: Record<string, string> = Object.fromEntries(
     "Atziri's Soul Core of Inoculation", "Tacati's Soul Core of Affliction", "Jiquani's Soul Core of Thundering", "Topotante's Soul Core of Dampening",
     "Citaqualotl's Soul Core of Foulness", "Jiquani's Soul Core of Automation", "Hayoxi's Soul Core of Heatproofing", "Zalatl's Soul Core of Insulation",
     "Cholotl's Soul Core of War", "Xipocado's Soul Core of Dominion",
-    'Twilight Reliquary Key', 'Simulacrum Splinter', 'Call of the Shadows', 'Breach Splinter',
+    'Twilight Reliquary Key', 'Simulacrum Splinter', 'Call of the Shadows', 'Breach Splinter', 'Greater Iron Rune',
   ].map((n) => [n, 'B']),
 );
 /** uniques: show a base only if at least one unique on it is worth this much (chaos) */
