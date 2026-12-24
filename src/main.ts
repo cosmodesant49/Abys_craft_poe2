@@ -6,6 +6,7 @@ import { screenshotToLines } from './ocr/pipeline';
 import { fileToRgba, recognize, setProgress, getWorker } from './ocr/browser';
 import { parseLines, type ParsedLine } from './parse';
 import type { ModMatch } from './tiers';
+import { CraftPage } from './craft/page';
 
 // ---------- state
 const LS = 'poe2tier.settings.v1';
@@ -45,11 +46,60 @@ let preview: string | null = null;
 let timing = '';
 
 const app = document.getElementById('app')!;
+
+// ---------- pages: "Тир по скриншоту" (#) and "Крафт" (#craft)
+const nav = document.createElement('nav');
+nav.className = 'nav';
+nav.innerHTML = '<a href="#" data-page="tier">Тир по скриншоту</a><a href="#craft" data-page="craft">Крафт</a>';
+const craftRoot = document.createElement('div');
+craftRoot.id = 'craft';
+craftRoot.className = 'page';
+const footer = document.createElement('footer');
+app.before(nav);
+app.after(craftRoot);
+craftRoot.after(footer);
+let craftPending = false;
+const craft = new CraftPage(craftRoot, () => {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*';
+  inp.onchange = () => {
+    if (inp.files?.[0]) toCraftFromImage(inp.files[0]);
+  };
+  inp.click();
+});
+const isCraft = () => location.hash === '#craft';
+function route() {
+  app.hidden = isCraft();
+  craftRoot.hidden = !isCraft();
+  nav.querySelectorAll('a').forEach((a) => a.classList.toggle('on', (a.dataset.page === 'craft') === isCraft()));
+}
+window.addEventListener('hashchange', route);
+route();
+function toCraftFromImage(f: Blob) {
+  craftPending = true;
+  craft.setStatus('Распознавание скриншота…');
+  handleImage(f);
+}
+function renderFooter() {
+  footer.innerHTML = `
+    <p>Сайт не связан с Grinding Gear Games. Path of Exile — товарный знак Grinding Gear Games.</p>
+    <p>Данные: <a href="https://github.com/repoe-fork/poe2" target="_blank" rel="noopener">repoe-fork/poe2</a> (MIT) · словарь свойств и ID трейда: <a href="https://github.com/Kvan7/Exiled-Exchange-2" target="_blank" rel="noopener">Exiled Exchange 2</a> (MIT, Alexander Drozdov, Kvan7 и авторы) · OCR: <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">tesseract.js</a> (Apache-2.0).
+    ${data ? `Данные собраны ${new Date(data.built).toLocaleString('ru-RU')}.` : ''}</p>
+    <p>Цены здесь не показываются: сайт только строит ссылку, а поиск открываете вы сами. Шансы на странице «Крафт» — оценка: настоящие веса выпадения свойств PoE2 не опубликованы.</p>`;
+}
+renderFooter();
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 // ---------- data
 async function loadData() {
+  const embedded = (window as unknown as { __POE2_DATA?: DataFile }).__POE2_DATA;
+  if (embedded) {
+    data = embedded;
+    an = new Analyzer(data);
+    return;
+  }
   const r = await fetch(import.meta.env.BASE_URL + 'data/poe2-ru.json');
   if (!r.ok) throw new Error('Не удалось загрузить данные: ' + r.status);
   data = (await r.json()) as DataFile;
@@ -86,11 +136,19 @@ async function handleImage(blob: Blob) {
     status = { text: '', p: 0, busy: false, error: 'Ошибка распознавания: ' + (e as Error).message };
   }
   recompute();
+  if (craftPending) {
+    craftPending = false;
+    if (analysis?.base) {
+      craft.setStatus('');
+      craft.importAnalysis(analysis);
+    } else craft.setStatus(status.error ?? 'База предмета не распознана — откройте «Тир по скриншоту», поправьте и нажмите «Открыть в крафте».');
+  }
 }
 
 setProgress((text, p) => {
   if (!status.busy) return;
   status = { ...status, text, p };
+  if (craftPending) craft.setStatus(`${text} ${Math.round(p * 100)}%`);
   const bar = document.querySelector<HTMLElement>('.progress i');
   const lbl = document.querySelector<HTMLElement>('.progress span');
   if (bar) bar.style.width = `${Math.round(p * 100)}%`;
@@ -219,6 +277,7 @@ function baseBlock(): string {
     <h2>${name}</h2>
     ${cur ? `<p class="sub">База: ${base}. Сейчас на предмете: ${shownNow}${item!.quality ? `, качество ${item!.quality}%` : ''}.</p>` : ''}
     ${sel}
+    ${cur ? '<button class="btn ghost" id="b-tocraft">Открыть в крафте</button>' : ''}
     <label class="basename">Название базы <input id="s-basename" list="dl-bases" placeholder="например, Шлем гладиатора" value="${esc(item?.baseName ?? '')}"></label>
   </div>`;
 }
@@ -295,12 +354,6 @@ function render() {
   ${status.error ? `<p class="error">${esc(status.error)}</p>` : ''}
   ${settingsBar()}
   ${item ? results() : data ? `<section class="result"><p class="empty">Нет скриншота? Можно ввести свойства вручную.</p><button class="btn" id="b-manual">Ввести вручную</button></section>` : '<p class="empty">Загрузка данных…</p>'}
-  <footer>
-    <p>Сайт не связан с Grinding Gear Games. Path of Exile — товарный знак Grinding Gear Games.</p>
-    <p>Данные: <a href="https://github.com/repoe-fork/poe2" target="_blank" rel="noopener">repoe-fork/poe2</a> (MIT) · словарь свойств и ID трейда: <a href="https://github.com/Kvan7/Exiled-Exchange-2" target="_blank" rel="noopener">Exiled Exchange 2</a> (MIT, Alexander Drozdov, Kvan7 и авторы) · OCR: <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">tesseract.js</a> (Apache-2.0).
-    ${data ? `Данные собраны ${new Date(data.built).toLocaleString('ru-RU')}.` : ''}</p>
-    <p>Цены здесь не показываются: сайт только строит ссылку, а поиск открываете вы сами.</p>
-  </footer>
   ${datalistHtml || (datalistHtml = datalists())}`;
 
   if (focusKey) {
@@ -402,6 +455,9 @@ app.addEventListener('click', (e) => {
   } else if (t.dataset.delVariant !== undefined && item) {
     item.variants.splice(+t.dataset.delVariant, 1);
     recompute();
+  } else if (t.id === 'b-tocraft' && analysis) {
+    craft.importAnalysis(analysis);
+    location.hash = '#craft';
   } else if (t.id === 'b-manual') {
     item = { shown: {}, quality: 0, req: {}, props: [], variants: [] };
     ocrLines = [];
@@ -426,8 +482,15 @@ document.addEventListener('paste', (e) => {
   const f = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'))?.getAsFile();
   if (f) {
     e.preventDefault();
-    handleImage(f);
+    if (isCraft()) toCraftFromImage(f);
+    else handleImage(f);
   }
+});
+craftRoot.addEventListener('dragover', (e) => e.preventDefault());
+craftRoot.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const f = [...(e.dataTransfer?.files ?? [])].find((x) => x.type.startsWith('image/'));
+  if (f) toCraftFromImage(f);
 });
 app.addEventListener('dragover', (e) => {
   e.preventDefault();
@@ -445,6 +508,8 @@ loadData()
   .then(() => {
     datalistHtml = '';
     render();
+    renderFooter();
+    craft.setData(data!);
     // warm the recogniser in the background so the first screenshot is faster
     getWorker().catch(() => {});
   })
@@ -454,4 +519,4 @@ loadData()
   });
 
 // test hook for Playwright
-(window as unknown as { __poe2tier: unknown }).__poe2tier = { get analysis() { return analysis; }, get item() { return item; } };
+(window as unknown as { __poe2tier: unknown }).__poe2tier = { get analysis() { return analysis; }, get item() { return item; }, craft };

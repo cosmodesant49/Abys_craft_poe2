@@ -109,6 +109,7 @@ async function main() {
       st: m.stats.map((s: any) => [s.id, s.min, s.max] as [string, number, number]),
       sw: sw.map((w) => [w.tag, w.weight] as [string, number]),
       ...(m.is_essence_only ? { ess: 1 } : {}),
+      ...(m.implicit_tags?.length ? { tg: m.implicit_tags as string[] } : {}),
     });
   }
 
@@ -125,11 +126,30 @@ async function main() {
   }
   runes.sort((a, b) => a.pct - b.pct);
 
+  // ---- Russian names of crafting currency, omens and bones (for the craft page)
+  const cur: Record<string, string> = {};
+  for (const [id, b] of Object.entries(bases)) {
+    if (!/^Metadata\/Items\/Currency\/(Currency(UpgradeToMagic|AddModToMagic|UpgradeMagicToRare|UpgradeToRare|AddModToRare|RerollRare|RemoveMod|ModValues|FractureRare|CorruptedEssence|LesserEssence|GreaterEssence|PerfectEssence|Essence)\d?|Omen|AbyssalBenchTicket)/.test(id)) continue;
+    if (b.release_state !== 'released') continue;
+    const ru = ruBases[id]?.name;
+    if (ru) cur[id.replace('Metadata/Items/Currency/', '')] = ru;
+  }
+
   // ---- russian text -> internal stat id -> trade ids
   const stats: Record<string, StatEntry[]> = {};
   const usedStatIds = new Set(modRows.flatMap((m) => m.st.map((s) => s[0])));
+  const tx: Record<string, string> = {};
+  const txNeg: Record<string, string> = {};
+  const perMinute: string[] = [];
   const add = (s: any) => {
     if (!s.id || !s.matchers) return;
+    if (usedStatIds.has(s.id) && !tx[s.id]) {
+      const m = s.matchers.find((x: any) => typeof x.string === 'string' && !x.negate) ?? s.matchers.find((x: any) => typeof x.string === 'string');
+      if (m) tx[s.id] = m.string.trim();
+      const n = s.matchers.find((x: any) => typeof x.string === 'string' && x.negate);
+      if (n) txNeg[s.id] = n.string.trim();
+      if (s.dp) perMinute.push(s.id);
+    }
     const ids = s.trade?.ids ?? {};
     for (const mt of s.matchers) {
       if (typeof mt.string !== 'string') continue;
@@ -157,6 +177,10 @@ async function main() {
     mods: modRows,
     runes,
     stats,
+    tx,
+    txNeg,
+    perMinute,
+    cur,
   };
   await fs.mkdir(path.dirname(OUT), { recursive: true });
   const json = JSON.stringify(out);

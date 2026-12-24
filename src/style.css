@@ -137,3 +137,67 @@ footer p { margin: 4px 0; }
   .drop img { max-width: 100%; }
   .settings { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- navigation & craft page */
+.nav, #craft, body > footer { max-width: 1100px; margin-left: auto; margin-right: auto; }
+#craft { padding: 0 16px 16px; }
+body > footer { padding-left: 16px; padding-right: 16px; }
+.nav { display: flex; gap: 4px; padding: 10px 16px 0; border-bottom: 1px solid var(--line); }
+.nav a { padding: 8px 14px; border-radius: 8px 8px 0 0; color: var(--muted); text-decoration: none; font-weight: 600; }
+.nav a.on { color: var(--gold); background: var(--panel); }
+.nav a:hover { color: var(--text); }
+[hidden] { display: none !important; }
+
+.panel { margin: 12px 0; padding: 12px 14px; background: var(--panel); border-radius: var(--radius); }
+.panel h3 { margin-top: 0; }
+.panel h4 { margin: 14px 0 6px; font-size: 15px; color: var(--muted); font-weight: 600; }
+.panel2 { margin-top: 12px; padding: 12px; background: var(--panel2); border-radius: var(--radius); }
+.cr-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 8px 0; }
+.cr-row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+.cr-row .grow { flex: 1 1 260px; }
+.cr-row select.grow { min-width: 0; max-width: 100%; }
+#cr-ilvl { width: 90px; }
+.cr-mods { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.cr-mods li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; position: relative; padding: 7px 36px 7px 10px; background: var(--panel2); border-radius: 8px; border-left: 3px solid var(--blue); }
+.cr-mods li.des { border-left-color: var(--green); }
+.cr-mods li.veiled { border-left-color: var(--green); border-style: dashed; }
+.side { font-size: 12px; color: var(--muted); min-width: 58px; }
+.chk { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+.des-text { color: var(--green); }
+
+.cur-group { margin: 8px 0; }
+.cur-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.tiny { font-size: 12px; min-width: 86px; }
+.cur { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); cursor: pointer; }
+.cur:hover { border-color: var(--gold); }
+.cur.on { border-color: var(--gold); background: #4a3d24; color: var(--gold); }
+.cur.off { opacity: .45; }
+.cr-cur-info { margin-top: 10px; padding: 10px; background: var(--panel2); border-radius: 8px; }
+.omens { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.cr-slider { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; }
+.cr-slider input { width: 100%; accent-color: var(--gold); }
+
+.cr-sum { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; margin: 6px 0 10px; }
+.cr-sum > div { display: flex; flex-direction: column; align-items: center; padding: 8px 16px; background: var(--panel2); border-radius: 8px; min-width: 110px; }
+.cr-sum b { font-size: 24px; }
+.cr-sum span { font-size: 12px; color: var(--muted); }
+.cr-sum .ok b { color: var(--good); }
+.cr-sum .bad b { color: var(--bad); }
+.cr-sum p { flex-basis: 100%; margin: 0; }
+.cr-rem { margin: 0; padding-left: 18px; }
+.cr-rem li.bad { color: var(--bad); }
+.cr-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.cr-side { min-width: 0; }
+.fam { padding: 6px 8px; margin: 4px 0; border-radius: 8px; background: var(--panel2); border: 1px solid transparent; }
+.fam.on { border-color: var(--good); }
+.fam-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.fam-h .chk { color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip { font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; white-space: nowrap; }
+.chip small { color: var(--muted); }
+.chip.on { background: var(--good); color: #10200f; border-color: var(--good); }
+.chip.on small { color: #10200f; }
+.chip.na { opacity: .35; cursor: default; }
+.cr-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.cr-reveal .card { gap: 6px; }

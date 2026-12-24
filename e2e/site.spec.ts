@@ -13,7 +13,7 @@ for (const c of CASES) {
     await expect(page.locator('footer')).toContainText('Данные собраны');
     const t0 = Date.now();
     await page.setInputFiles('#file', c.file);
-    await expect(page.locator('.card')).toHaveCount(3, { timeout: 90000 });
+    await expect(page.locator('#app .card')).toHaveCount(3, { timeout: 90000 });
     const ms = Date.now() - t0;
     console.log(c.file, 'result in', ms, 'ms (includes first load of the language file)');
     const tiers = await page.locator('.card .vtier .tier').allTextContents();
@@ -39,7 +39,7 @@ test('manual number edit recalculates immediately', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('footer')).toContainText('Данные собраны');
   await page.setInputFiles('#file', CASES[0].file);
-  await expect(page.locator('.card')).toHaveCount(3, { timeout: 90000 });
+  await expect(page.locator('#app .card')).toHaveCount(3, { timeout: 90000 });
   const life = page.locator('.card').nth(2).locator('input.num');
   await life.fill('150');
   await expect(page.locator('.card').nth(2).locator('.vtier .tier')).toHaveText('T2 из 10');
@@ -51,6 +51,56 @@ test('screenshot of the page', async ({ page }, info) => {
   await page.goto('./');
   await expect(page.locator('footer')).toContainText('Данные собраны');
   await page.setInputFiles('#file', CASES[0].file);
-  await expect(page.locator('.card')).toHaveCount(3, { timeout: 90000 });
+  await expect(page.locator('#app .card')).toHaveCount(3, { timeout: 90000 });
   await page.screenshot({ path: `test-results/page-${info.project.name}.png`, fullPage: true });
+});
+
+test('craft: item from screenshot, Well of Souls options, trade link', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('footer')).toContainText('Данные собраны');
+  await page.setInputFiles('#file', CASES[0].file);
+  await expect(page.locator('#app .card')).toHaveCount(3, { timeout: 90000 });
+  await page.click('#b-tocraft');
+  await expect(page.locator('#craft')).toBeVisible();
+  await expect(page.locator('#app')).toBeHidden();
+  await expect(page.locator('#cr-base')).toHaveValue('Большой шлем стража');
+  await expect(page.locator('.cr-mods li')).toHaveCount(7); // 6 mods + unrevealed
+  await expect(page.locator('.cr-reveal .card')).toHaveCount(3);
+  await page.locator('.cr-reveal .card').nth(2).locator('button').click();
+  await expect(page.locator('.cr-mods li.veiled')).toHaveCount(0);
+  const href = await page.locator('#craft a.btn', { hasText: 'трейде' }).getAttribute('href');
+  expect(href).toMatch(/^https:\/\/ru\.pathofexile\.com\/trade2\/search\/poe2\//);
+  // chaos orb on the finished item: every removal listed, chances shown
+  await page.click('[data-cur="CurrencyRerollRare"]');
+  await expect(page.locator('.cr-rem li')).toHaveCount(7);
+  const before = await page.locator('.cr-sum .ok b').textContent();
+  await page.click('[data-top="2"]');
+  await expect(page.locator('.cr-sum .ok b')).not.toHaveText(before!);
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sw).toBeLessThanOrEqual(0);
+});
+
+test('craft: manual base, transmutation outcomes, apply and undo', async ({ page }) => {
+  await page.goto('./#craft');
+  await expect(page.locator('footer')).toContainText('Данные собраны');
+  await page.fill('#cr-base', 'Большой шлем стража');
+  await page.locator('#cr-base').dispatchEvent('change');
+  await expect(page.locator('.cr-mods')).toContainText('Свойств нет');
+  await page.click('[data-cur="CurrencyUpgradeToMagic"]');
+  await expect(page.locator('.cr-sides .fam').first()).toBeVisible();
+  const before = await page.locator('.cr-sum .ok b').textContent();
+  expect(before).toBe('0%');
+  await page.locator('.fam input[type=checkbox]').first().check();
+  await expect(page.locator('.cr-sum .ok b')).not.toHaveText('0%');
+  await page.click('#cr-apply');
+  await expect(page.locator('.cr-mods li')).toHaveCount(1);
+  await expect(page.locator('#cr-rarity')).toHaveValue('magic');
+  await page.click('#cr-undo');
+  await expect(page.locator('.cr-mods')).toContainText('Свойств нет');
+  // bone on a normal item is not allowed
+  await page.click('[data-cur="AbyssalBenchTicketArmour"]');
+  await expect(page.locator('#craft .panel .warn').first()).toContainText('редкий');
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sw).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `test-results/craft-${test.info().project.name}.png`, fullPage: true });
 });

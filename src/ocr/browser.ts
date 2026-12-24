@@ -22,11 +22,19 @@ const STATUS: Record<string, string> = {
 export function getWorker(): Promise<Worker> {
   if (!workerP) {
     const base = new URL(import.meta.env.BASE_URL, location.href).href;
+    // Single-file build: worker, core and language data are embedded in the page as one script.
+    const embedded = (window as unknown as { __POE2_WORKER_SRC?: string }).__POE2_WORKER_SRC;
+    const paths = embedded
+      ? {
+          workerPath: URL.createObjectURL(new Blob([embedded], { type: 'application/javascript' })),
+          workerBlobURL: false,
+          langPath: 'embedded',
+          cacheMethod: 'none',
+        }
+      : { workerPath: base + 'tesseract/worker.min.js', corePath: base + 'tesseract/core', langPath: base + 'tessdata' };
     workerP = (async () => {
       const w = await createWorker('rus', 1, {
-        workerPath: base + 'tesseract/worker.min.js',
-        corePath: base + 'tesseract/core',
-        langPath: base + 'tessdata',
+        ...paths,
         gzip: true,
         logger: (m: { status: string; progress: number }) => onProgress(STATUS[m.status] ?? m.status, m.progress),
       });

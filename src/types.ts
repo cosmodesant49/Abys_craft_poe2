@@ -11,6 +11,8 @@ export interface ModRow {
   /** ordered spawn weights [tag, weight] */
   sw: [string, number][];
   ess?: 1;
+  /** implicit mod tags (life, fire, resistance, ...) */
+  tg?: string[];
 }
 
 export interface BaseRow {
@@ -54,6 +56,14 @@ export interface DataFile {
   runes: RuneRow[];
   /** normalised template ("# к максимуму здоровья") -> candidates */
   stats: Record<string, StatEntry[]>;
+  /** stat id -> Russian display template with # */
+  tx: Record<string, string>;
+  /** stat id -> template for negative values ("снижение") */
+  txNeg: Record<string, string>;
+  /** stats stored per minute in mods but shown per second (value / 60) */
+  perMinute: string[];
+  /** currency id (without Metadata/Items/Currency/) -> Russian name */
+  cur: Record<string, string>;
 }
 
 export interface ClassRow {
