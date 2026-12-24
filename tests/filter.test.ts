@@ -59,17 +59,22 @@ describe('default rules', () => {
     const rules = defaultRules(fd, 2);
     const m1 = matchItem(rules, probe({ base: 'Exalted Orb', cls: 'Stackable Currency' }));
     const m2 = matchItem(rules, probe({ base: 'Greater Exalted Orb', cls: 'Stackable Currency' }));
-    expect(m1.rule?.tier).toBe(tierOf(fd.groups[0].items.find((i) => i.en === 'Exalted Orb')!.chaos));
-    const g = fd.groups.flatMap((x) => x.items).find((i) => i.en === 'Greater Exalted Orb');
-    if (g) expect(m2.rule?.tier).toBe(tierOf(g.chaos));
+    const price = (n: string) => fd.groups.flatMap((x) => x.items).find((i) => i.en === n)?.chaos;
+    expect(m1.rule?.tier).toBe(pinnedTier('Exalted Orb', price('Exalted Orb')));
+    expect(m2.rule?.tier).toBe(pinnedTier('Greater Exalted Orb', price('Greater Exalted Orb')));
+    // a non-pinned name that contains another name is still matched exactly
+    const m3 = matchItem(rules, probe({ base: 'Perfect Exalted Orb', cls: 'Stackable Currency' }));
+    expect(m3.rule?.tier).toBe(pinnedTier('Perfect Exalted Orb', price('Perfect Exalted Orb')));
   });
 
   it('equipment: strictness hides normal/magic in maps, campaign keeps them', () => {
     const strict = defaultRules(fd, 3);
     const helmet = { base: 'Guardian Greathelm', cls: 'Helmets' };
     expect(matchItem(strict, probe({ ...helmet, rarity: 'Magic', area: 80 })).show).toBe(false);
-    expect(matchItem(strict, probe({ ...helmet, rarity: 'Magic', area: 30 })).show).toBe(true);
-    expect(matchItem(strict, probe({ ...helmet, rarity: 'Unique' })).show).toBe(true);
+    expect(matchItem(strict, probe({ ...helmet, rarity: 'Magic', area: 30 })).show).toBe(false);
+    expect(matchItem(defaultRules(fd, 1), probe({ ...helmet, rarity: 'Magic', area: 30 })).show).toBe(true);
+    const dearBase = fd.uniqueBases.find((b) => b.max >= 5)!.base;
+    expect(matchItem(strict, probe({ base: dearBase, rarity: 'Unique' })).show).toBe(true);
     expect(matchItem(strict, probe({ base: 'Ruby Ring', cls: 'Rings', rarity: 'Rare', area: 80, ilvl: 70 })).show).toBe(true);
   });
 });
@@ -133,5 +138,48 @@ Hide
     expect(fmtChaos(0.083)).toBe('≈0,08 хаос.');
     expect(fmtChaos(0.001)).toBe('≈<0,01 хаос.');
     expect(fmtChaos(undefined)).toBe('');
+  });
+});
+
+import { PINNED, UNIQUE_MIN, pinnedTier } from '../src/filter/defaults';
+describe('owner preset and uniques', () => {
+  it('import keeps the title of every rule', () => {
+    const rules = defaultRules(fd, 2);
+    const back = parseFilter(toFilterText(rules, ['x']));
+    const nonEmpty = rules.filter((r) => !r.conds.some((c) => c.key === 'BaseType' && !c.vals.length));
+    expect(back.map((r) => r.title)).toEqual(nonEmpty.map((r) => r.title));
+    expect(back.map((r) => r.cat)).toEqual(nonEmpty.map((r) => r.cat));
+  });
+
+  it('pinned items are lifted to B, never demoted', () => {
+    expect(PINNED['Exalted Orb']).toBe('B');
+    expect(pinnedTier('Exalted Orb', 0.01)).toBe('B');
+    expect(pinnedTier('Exalted Orb', 100)).toBe('S');
+    const m = matchItem(defaultRules(fd, 2), probe({ base: 'Exalted Orb', cls: 'Stackable Currency' }));
+    expect(m.show).toBe(true);
+    expect(m.rule?.tier).toBe('B');
+  });
+
+  it('semistrict: waystones from tier 15, rares hidden except jewellery and ilvl 82+', () => {
+    const r = defaultRules(fd, 2);
+    const way = (t: number) => matchItem(r, probe({ base: 'Waystone', cls: 'Waystones', waystoneTier: t })).show;
+    expect([way(5), way(14), way(15)]).toEqual([false, false, true]);
+    expect(matchItem(r, probe({ base: 'X', cls: 'Helmets', rarity: 'Rare', ilvl: 70 })).show).toBe(false);
+    expect(matchItem(r, probe({ base: 'X', cls: 'Helmets', rarity: 'Rare', ilvl: 82 })).show).toBe(true);
+    expect(matchItem(r, probe({ base: 'X', cls: 'Rings', rarity: 'Rare', ilvl: 60 })).show).toBe(true);
+  });
+
+  it('uniques: a base is shown only if some unique on it costs 5+ chaos', () => {
+    expect(fd.uniqueBases.length).toBeGreaterThan(100);
+    const dear = fd.uniqueBases.find((b) => b.max >= UNIQUE_MIN)!;
+    const cheap = fd.uniqueBases.find((b) => b.max < UNIQUE_MIN)!;
+    const r = defaultRules(fd, 2);
+    expect(matchItem(r, probe({ base: dear.base, rarity: 'Unique' })).show).toBe(true);
+    expect(matchItem(r, probe({ base: cheap.base, rarity: 'Unique' })).show).toBe(false);
+    expect(matchItem(r, probe({ base: 'Unknown Base', rarity: 'Unique' })).show).toBe(false);
+    // soft filter still shows every unique
+    expect(matchItem(defaultRules(fd, 0), probe({ base: cheap.base, rarity: 'Unique' })).show).toBe(true);
+    expect(fd.uniqueBases.flatMap((b) => b.uniques).some((u) => /^[A-Z_ ]+$/.test(u.en))).toBe(false);
+    expect(dear.uniques[0].ru).toBeTruthy();
   });
 });

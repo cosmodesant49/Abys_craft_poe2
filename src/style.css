@@ -272,3 +272,20 @@ body > footer { padding-left: 16px; padding-right: 16px; }
 .bad-text { color: var(--bad); }
 @media (max-width: 600px) { .fl-label { max-width: 220px; } }
 .fl-noimg { display: inline-block; border-radius: 4px; background: var(--panel2); }
+.fl-usearch { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); max-width: 420px; margin: 6px 0 10px; }
+.fl-ubases { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.fl-ubase { padding: 6px 8px; background: var(--panel); border-radius: 8px; min-width: 0; }
+.fl-ubase-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fl-ubase-h img, .fl-ubase-h .fl-noimg { width: 30px; height: 30px; object-fit: contain; }
+.fl-ubase-h small { color: var(--muted); font-size: 11px; flex: 1; }
+.fl-ubase-h select { font-size: 12px; padding: 1px 3px; }
+.fl-ubase ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.fl-ubase li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.fl-ubase li img, .fl-ubase li .fl-noimg { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.fl-ubase li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fl-ubase li b { font-weight: 600; white-space: nowrap; }
+.fl-ubase li small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.fl-ubase li.dear b { color: var(--good); }
+.fl-ubase li.dear span { color: #e0a060; }
+.fl-ubase li.cheap { opacity: .65; }
+@media (max-width: 600px) { .fl-ubases { grid-template-columns: 1fr; } }

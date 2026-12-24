@@ -15,6 +15,8 @@ const SOURCES = {
   augments: `${REPOE}/augments.json`,
   ru_item_classes: `${REPOE}/Russian/item_classes.json`,
   item_classes: `${REPOE}/item_classes.json`,
+  uniques: `${REPOE}/uniques.json`,
+  ru_uniques: `${REPOE}/Russian/uniques.json`,
   stats: `${EE2}/stats.ndjson`,
   tree: 'https://api.github.com/repos/repoe-fork/poe2/git/trees/master?recursive=1',
 };
@@ -27,6 +29,8 @@ const FILES: Record<keyof typeof SOURCES, string> = {
   augments: 'augments.json',
   ru_item_classes: 'ru_item_classes.json',
   item_classes: 'item_classes.json',
+  uniques: 'uniques.json',
+  ru_uniques: 'ru_uniques.json',
   stats: 'stats.ndjson',
   tree: 'tree.json',
 };
@@ -63,8 +67,8 @@ const TRADE_CATEGORY: Record<string, string> = {
 };
 
 async function main() {
-  const [modsT, basesT, ruBasesT, augT, ruClsT, statsT, treeT, clsT] = await Promise.all(
-    (['mods', 'base_items', 'ru_base_items', 'augments', 'ru_item_classes', 'stats', 'tree', 'item_classes'] as const).map(get),
+  const [modsT, basesT, ruBasesT, augT, ruClsT, statsT, treeT, clsT, uniqT, ruUniqT] = await Promise.all(
+    (['mods', 'base_items', 'ru_base_items', 'augments', 'ru_item_classes', 'stats', 'tree', 'item_classes', 'uniques', 'ru_uniques'] as const).map(get),
   );
   // item icons available as webp in repoe-fork (game art, © Grinding Gear Games)
   const iconFiles = new Set<string>(
@@ -214,9 +218,11 @@ async function main() {
     itemClasses: JSON.parse(clsT),
     ruItemClasses: ruClasses,
     iconOf: (b) => iconOf(b, iconFiles),
+    uniques: JSON.parse(uniqT),
+    ruUniques: JSON.parse(ruUniqT),
   });
   await fs.writeFile(path.resolve('public/data/filter-ru.json'), JSON.stringify(filter.data));
-  console.log(`filter: league=${filter.data.league} groups=${filter.data.groups.map((g) => `${g.key}:${g.items.length}`).join(' ')} 1div=${filter.data.rates.chaos}c`);
+  console.log(`filter: uniques=${filter.data.uniqueBases.reduce((a, b) => a + b.uniques.length, 0)} on ${filter.data.uniqueBases.length} bases, league=${filter.data.league} groups=${filter.data.groups.map((g) => `${g.key}:${g.items.length}`).join(' ')} 1div=${filter.data.rates.chaos}c`);
 
   await downloadIcons(new Set([...baseRows.map((b) => b.ic).filter((x): x is string => !!x), ...Object.values(curIc), ...filter.icons]));
   await fs.mkdir(path.dirname(OUT), { recursive: true });

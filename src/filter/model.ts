@@ -48,6 +48,8 @@ export interface Rule {
   style: Style;
   /** generated stackable tier (S..E) — items can be moved between such rules */
   tier?: string;
+  /** generated unique-base tier: bases can be moved between such rules */
+  utier?: 'top' | 'mid' | 'low';
   /** lines we don't understand (kept as is on export) */
   extra?: string[];
 }
@@ -122,11 +124,15 @@ export function parseFilter(text: string): Rule[] {
     const trimmed = line.trim();
     if (!trimmed) continue;
     if (trimmed.startsWith('#')) {
-      const c = trimmed.replace(/^#+\s*/, '').replace(/=+/g, '').trim();
-      if (!cur && c) {
-        if (/^#{1,}\s*=+/.test(trimmed) || /^=+/.test(trimmed.replace(/^#+\s*/, ''))) cat = c || cat;
-        else comment = c;
-      }
+      // comments at the start of a line (not inside a block) name the next block or open a section
+      if (/^\s/.test(line)) continue;
+      const body = trimmed.replace(/^#+\s*/, '');
+      const c = body.replace(/=+/g, '').trim();
+      if (!c) continue;
+      if (/^=+/.test(body)) {
+        cat = c;
+        comment = '';
+      } else comment = c;
       continue;
     }
     const noComment = trimmed.replace(/\s+#.*$/, '');

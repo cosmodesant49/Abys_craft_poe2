@@ -4,10 +4,10 @@ import {
   toFilterText, parseFilter, matchItem, condLine, ICON_COLOURS, ICON_SHAPES, COLOUR_RU, SHAPE_RU, COLOUR_CSS,
   type Rule, type Style, type RGBA, type ProbeItem, type Colour, type Shape,
 } from './model';
-import { defaultRules, STRICTNESS, TIERS, type FilterData, type FilterItem } from './defaults';
+import { defaultRules, STRICTNESS, TIERS, UNIQUE_MIN, UNIQUE_TOP, type FilterData, type FilterItem, type UniqueBase } from './defaults';
 import type { DataFile } from '../types';
 
-const LS = 'poe2tier.filter.v1';
+const LS = 'poe2tier.filter.v2';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export function fmtChaos(c: number | undefined): string {
@@ -36,6 +36,8 @@ export class FilterPage {
   private custom = false;
   private source: Saved['source'] = 'preset';
   private items = new Map<string, FilterItem & { group: string }>();
+  private uBases = new Map<string, UniqueBase>();
+  private uSearch = '';
   private probe: ProbeItem = { base: '', rarity: 'Rare', ilvl: 82, area: 80, stack: 1, quality: 0 };
   private probeLabel = '';
   private search = '';
@@ -53,6 +55,7 @@ export class FilterPage {
     this.fd = fd;
     this.data = data;
     for (const g of fd.groups) for (const it of g.items) this.items.set(it.en, { ...it, group: g.ru });
+    for (const b of fd.uniqueBases ?? []) this.uBases.set(b.base, b);
     let saved: Saved | null = null;
     try {
       saved = JSON.parse(localStorage.getItem(LS) ?? 'null');
@@ -161,6 +164,10 @@ export class FilterPage {
       const hits: { en: string; ru: string; ic?: string; cls?: string; chaos?: number }[] = [];
       for (const it of this.items.values()) if (it.ru.toLowerCase().includes(q) || it.en.toLowerCase().includes(q)) hits.push(it);
       const seen = new Set(hits.map((h) => h.en));
+      for (const b of this.uBases.values())
+        for (const u of b.uniques)
+          if (u.ru.toLowerCase().includes(q) || u.en.toLowerCase().includes(q))
+            hits.push({ en: `unique:${b.base}:${u.en}`, ru: `${u.ru} (${b.baseRu})`, ic: u.ic ?? b.ic, chaos: u.chaos });
       for (const b of this.data?.bases ?? [])
         if (!seen.has(b.en) && (b.ru.toLowerCase().includes(q) || b.en.toLowerCase().includes(q))) {
           seen.add(b.en);
@@ -178,6 +185,7 @@ export class FilterPage {
       out = `<div class="fl-probe-res">
         ${this.label(m.style, name, !m.show)}
         <p>${m.show ? '<b class="ok-text">Показывается</b>' : '<b class="bad-text">Скрыт</b>'} — правило: <a href="#" data-goto="${m.rule?.id ?? ''}">${esc(m.rule ? `${m.rule.cat} → ${m.rule.title}` : 'ни одно (игра покажет по умолчанию)')}</a>
+        ${p.rarity === 'Unique' && this.uBases.get(p.base) ? `<br><span class="meta">Уникальные на этой базе: ${esc(this.uBases.get(p.base)!.uniques.map((u) => `${u.ru} ${fmtChaos(u.chaos)}`).join(', '))}</span>` : ''}
         ${m.unknown.length ? `<br><span class="meta">Пропущены условия, которые предпросмотр не проверяет: ${esc(m.unknown.join(', '))}.</span>` : ''}</p>
       </div>`;
     }
@@ -220,9 +228,9 @@ export class FilterPage {
 
   private ruleCard(r: Rule): string {
     const bt = r.conds.find((c) => c.key === 'BaseType');
-    const sample = bt?.vals[0] ? this.itemRu(bt.vals[0]) : r.title;
+    const sample = r.utier ? this.uniqueSample(r) : bt?.vals[0] ? this.itemRu(bt.vals[0]) : r.title;
     const isOpen = this.open.has(r.id);
-    const conds = r.conds.filter((c) => c.key !== 'BaseType' || !r.tier).map((c) => this.condText(c));
+    const conds = r.conds.filter((c) => c.key !== 'BaseType' || !(r.tier || r.utier)).map((c) => this.condText(c));
     return `<div class="fl-rule${r.action === 'Hide' ? ' hidden-rule' : ''}" id="rule-${r.id}">
       <div class="fl-rule-h">
         <select data-act="${r.id}" class="fl-act ${r.action === 'Show' ? 'show' : 'hide'}"><option value="Show" ${r.action === 'Show' ? 'selected' : ''}>Показать</option><option value="Hide" ${r.action === 'Hide' ? 'selected' : ''}>Скрыть</option></select>
@@ -230,7 +238,7 @@ export class FilterPage {
         ${this.label(r.style, sample, r.action === 'Hide')}
         <button class="btn small ghost" data-toggle="${r.id}">${isOpen ? 'Свернуть' : 'Настроить'}</button>
       </div>
-      <p class="meta fl-conds">${conds.length ? esc(conds.join(' · ')) : r.tier ? 'предметы из списка (откройте «Настроить»)' : 'без условий — ловит всё, что не поймали правила выше'}${r.tier && bt ? ` · предметов: ${bt.vals.length}` : ''}${r.cont ? ' · Continue' : ''}</p>
+      <p class="meta fl-conds">${conds.length ? esc(conds.join(' · ')) : r.tier ? 'предметы из списка (откройте «Настроить»)' : 'без условий — ловит всё, что не поймали правила выше'}${r.tier && bt ? ` · предметов: ${bt.vals.length}` : ''}${r.utier ? ` · баз: ${this.uniqueBasesOf(r).length}` : ''}${r.cont ? ' · Continue' : ''}</p>
       ${isOpen ? this.ruleEditor(r) : ''}
     </div>`;
   }
@@ -246,8 +254,8 @@ export class FilterPage {
     const sel = (attr: string, list: readonly string[], cur: string | undefined, ru: Record<string, string>, none?: string) =>
       `<select data-${attr}="${r.id}">${none ? `<option value="">${none}</option>` : ''}${list.map((x) => `<option value="${x}" ${cur === x ? 'selected' : ''}>${esc(ru[x] ?? x)}</option>`).join('')}</select>`;
     const bt = r.conds.find((c) => c.key === 'BaseType');
-    const items = r.tier && bt ? this.tierItems(r, bt.vals) : '';
-    const rawConds = r.conds.filter((c) => !(r.tier && c.key === 'BaseType')).map(condLine).join('\n');
+    const items = r.tier && bt ? this.tierItems(r, bt.vals) : r.utier ? this.uniqueItems(r) : '';
+    const rawConds = r.conds.filter((c) => !((r.tier || r.utier) && c.key === 'BaseType')).map(condLine).join('\n');
     return `<div class="fl-edit">
       <div class="fl-grid">
         <label>Размер шрифта: <b>${s.font ?? 32}</b><input type="range" min="1" max="45" data-font="${r.id}" value="${s.font ?? 32}"></label>
@@ -262,6 +270,48 @@ export class FilterPage {
       </div>
       <label class="fl-raw">Условия (строки фильтра, для опытных)<textarea data-conds="${r.id}" rows="${Math.max(2, rawConds.split('\n').length)}" spellcheck="false">${esc(rawConds)}</textarea></label>
       ${items}
+    </div>`;
+  }
+
+  // ------------------------------------------------------------ uniques
+
+  /** bases caught by a unique tier rule; the "low" rule gets every priced base not in top/mid */
+  private uniqueBasesOf(r: Rule): UniqueBase[] {
+    if (r.utier === 'low') {
+      const taken = new Set(this.rules.filter((x) => x.utier && x.utier !== 'low').flatMap((x) => x.conds.find((c) => c.key === 'BaseType')?.vals ?? []));
+      return [...this.uBases.values()].filter((b) => !taken.has(b.base));
+    }
+    const vals = r.conds.find((c) => c.key === 'BaseType')?.vals ?? [];
+    return vals.map((v) => this.uBases.get(v) ?? { base: v, baseRu: this.itemRu(v), max: 0, uniques: [] });
+  }
+
+  private uniqueSample(r: Rule): string {
+    const b = this.uniqueBasesOf(r)[0];
+    return b?.uniques[0]?.ru ?? b?.baseRu ?? r.title;
+  }
+
+  private uniqueItems(r: Rule): string {
+    const list = this.uniqueBasesOf(r).sort((a, b) => b.max - a.max);
+    const names = { top: `от ${UNIQUE_TOP} х.`, mid: `от ${UNIQUE_MIN} х.`, low: 'дешёвые' };
+    const opts = (cur: string) => (['top', 'mid', 'low'] as const).map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${names[k]}</option>`).join('');
+    const q = this.uSearch.toLowerCase();
+    const shown = q
+      ? list.filter((b) => b.baseRu.toLowerCase().includes(q) || b.base.toLowerCase().includes(q) || b.uniques.some((u) => u.ru.toLowerCase().includes(q) || u.en.toLowerCase().includes(q)))
+      : list;
+    return `<div class="fl-items">
+      <p class="meta">Фильтр видит только базу предмета, а не какой именно уникальный выпал (неопознанные выглядят одинаково). Поэтому база показывается, если хотя бы один уникальный на ней стоит от ${UNIQUE_MIN} хаосов; ниже видно, какие уникальные на базе дорогие, а какие дешёвые. Цены: poe2scout.</p>
+      <label class="fl-usearch">Найти уникальный или базу<input type="text" id="fl-usearch-${r.id}" data-usearch="${r.id}" value="${esc(this.uSearch)}" autocomplete="off"></label>
+      <div class="fl-ubases">${shown
+        .slice(0, 300)
+        .map((b) => `<div class="fl-ubase">
+          <div class="fl-ubase-h">${this.icon(b.ic)}<b>${esc(b.baseRu)}</b><small>${esc(b.base)}</small>
+            <select data-umove="${r.id}" data-base="${esc(b.base)}" title="перенести базу">${opts(r.utier!)}</select></div>
+          <ul>${
+            b.uniques
+              .map((u) => `<li class="${u.chaos >= UNIQUE_MIN ? 'dear' : 'cheap'}">${this.icon(u.ic)}<span>${esc(u.ru)}</span><b>${fmtChaos(u.chaos)}</b>${u.qty ? `<small title="сколько лотов учтено в цене">${u.qty} шт.</small>` : ''}</li>`)
+              .join('') || '<li class="cheap">нет цены</li>'
+          }</ul></div>`)
+        .join('')}</div>${shown.length > 300 ? `<p class="meta">Показаны первые 300 из ${shown.length} — уточните поиск.</p>` : ''}
     </div>`;
   }
 
@@ -304,6 +354,13 @@ export class FilterPage {
     } else if (t.dataset.toggle) {
       const id = t.dataset.toggle;
       this.open.has(id) ? this.open.delete(id) : this.open.add(id);
+    } else if (t.dataset.probe?.startsWith('unique:')) {
+      const [, base, name] = t.dataset.probe.split(':');
+      const b = this.data?.bases.find((x) => x.en === base);
+      const u = this.uBases.get(base)?.uniques.find((x) => x.en === name);
+      this.probe = { ...this.probe, base, cls: b ? this.equipClass(b.cls) : undefined, rarity: 'Unique' };
+      this.probeLabel = u?.ru ?? name;
+      this.search = '';
     } else if (t.dataset.probe) {
       const en = t.dataset.probe;
       const it = this.items.get(en);
@@ -344,7 +401,7 @@ export class FilterPage {
     const t = e.target as HTMLInputElement;
     if (!this.fd) return;
     const ds = t.dataset;
-    const id = ds.act ?? ds.font ?? ds.snd ?? ds.vol ?? ds.isize ?? ds.icol ?? ds.ishape ?? ds.beam ?? ds.temp ?? ds.conds ?? ds.move ?? (ds.on ?? ds.col ?? ds.alpha)?.split(':')[0];
+    const id = ds.act ?? ds.font ?? ds.snd ?? ds.vol ?? ds.isize ?? ds.icol ?? ds.ishape ?? ds.beam ?? ds.temp ?? ds.conds ?? ds.move ?? ds.umove ?? (ds.on ?? ds.col ?? ds.alpha)?.split(':')[0];
     const r = id ? this.rule(id) : undefined;
     if (t.id === 'fl-strict') {
       const v = +t.value;
@@ -394,8 +451,17 @@ export class FilterPage {
         else delete s[key];
       } else if (ds.conds !== undefined) {
         const parsed = parseFilter(`Show\n${t.value}`)[0];
-        const bt = r.tier ? r.conds.filter((c) => c.key === 'BaseType') : [];
+        const bt = r.tier || r.utier ? r.conds.filter((c) => c.key === 'BaseType') : [];
         r.conds = [...bt, ...(parsed?.conds ?? [])];
+      } else if (ds.umove) {
+        const base = ds.base!;
+        for (const x of this.rules.filter((y) => y.utier === 'top' || y.utier === 'mid')) {
+          const c = x.conds.find((y) => y.key === 'BaseType');
+          if (c) c.vals = c.vals.filter((v) => v !== base);
+        }
+        const c = this.rules.find((y) => y.utier === t.value)?.conds.find((y) => y.key === 'BaseType');
+        if (c) c.vals.push(base);
+        this.msg = `База «${this.uBases.get(base)?.baseRu ?? base}» перенесена.`;
       } else if (ds.move) {
         const en = ds.en!;
         const to = this.rules.find((x) => x.tier === t.value);
@@ -415,6 +481,12 @@ export class FilterPage {
   private onInput(e: Event) {
     const t = e.target as HTMLInputElement;
     const ds = t.dataset;
+    if (ds.usearch !== undefined) {
+      this.uSearch = t.value;
+      clearTimeout(this.timer);
+      this.timer = window.setTimeout(() => this.render(), 200);
+      return;
+    }
     if (t.id === 'fl-search') {
       this.search = t.value;
       clearTimeout(this.timer);

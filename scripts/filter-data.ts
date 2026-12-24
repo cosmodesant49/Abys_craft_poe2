@@ -32,6 +32,16 @@ export interface FilterItem {
   chaos?: number;
 }
 
+export interface UniqueBase {
+  /** English base type = BaseType in the filter */
+  base: string;
+  baseRu: string;
+  ic?: string;
+  /** most expensive unique on this base (chaos) */
+  max: number;
+  uniques: { en: string; ru: string; chaos: number; qty: number; ic?: string }[];
+}
+
 export interface FilterData {
   built: string;
   league: string;
@@ -43,6 +53,9 @@ export interface FilterData {
   classes: Record<string, string>;
   /** currency id (as in poe2-ru.json "cur") -> chaos */
   curChaos: Record<string, number>;
+  /** unique prices grouped by base (poe2scout) */
+  uniqueBases: UniqueBase[];
+  uniqueSource: string;
 }
 
 async function getJson(url: string, cacheFile: string, offline: boolean): Promise<any> {
@@ -63,8 +76,10 @@ export async function buildFilterData(opts: {
   itemClasses: Record<string, any>;
   ruItemClasses: Record<string, any>;
   iconOf: (b: any) => { ic?: string };
+  uniques: Record<string, any>;
+  ruUniques: Record<string, any>;
 }): Promise<{ data: FilterData; icons: string[] }> {
-  const { cache, offline, bases, ruBases, itemClasses, ruItemClasses, iconOf } = opts;
+  const { cache, offline, bases, ruBases, itemClasses, ruItemClasses, iconOf, uniques, ruUniques } = opts;
   const state = await getJson(`${NINJA}/data/index-state`, path.join(cache, 'ninja', 'index-state.json'), offline);
   const league: string = (state.economyLeagues as any[]).find((l) => l.indexed && !l.hardcore)?.name ?? 'Standard';
 
@@ -122,8 +137,69 @@ export async function buildFilterData(opts: {
   for (const [k, c] of Object.entries(itemClasses)) {
     if (c?.name && ruItemClasses[k]?.name) classes[c.name] = ruItemClasses[k].name;
   }
+  const uniqueBases = await fetchUniques({ cache, offline, league, byName, ruBases, uniques, ruUniques, iconOf, icons });
   return {
-    data: { built: new Date().toISOString(), league, source: 'https://poe.ninja/poe2/economy', rates, groups, classes, curChaos },
+    data: {
+      built: new Date().toISOString(), league, source: 'https://poe.ninja/poe2/economy', rates, groups, classes, curChaos,
+      uniqueBases, uniqueSource: 'https://poe2scout.com',
+    },
     icons: [...icons],
   };
+}
+
+// ---------------------------------------------------------------- unique prices (poe2scout public API, MIT)
+const SCOUT = 'https://api.poe2scout.com/poe2';
+const SCOUT_CATEGORIES = ['accessory', 'armour', 'flask', 'jewel', 'map', 'weapon', 'sanctum'];
+const UA = 'poe2-tier static site build, once a day (https://github.com/cosmodesant49/Abys_craft_poe2)';
+
+async function fetchUniques(o: {
+  cache: string; offline: boolean; league: string; byName: Map<string, [string, any]>; ruBases: Record<string, any>;
+  uniques: Record<string, any>; ruUniques: Record<string, any>; iconOf: (b: any) => { ic?: string }; icons: Set<string>;
+}): Promise<UniqueBase[]> {
+  // repoe unique id by English name -> Russian name, icon
+  const uniqByName = new Map<string, [string, any]>();
+  for (const [id, u] of Object.entries(o.uniques)) if (!uniqByName.has(u.name)) uniqByName.set(u.name, [id, u]);
+  const bases = new Map<string, UniqueBase>();
+  for (const cat of SCOUT_CATEGORIES) {
+    for (let page = 1; page <= 10; page++) {
+      const url = `${SCOUT}/Leagues/${encodeURIComponent(o.league)}/Uniques/ByCategory?category=${cat}&perPage=250&page=${page}&referenceCurrency=chaos`;
+      const file = path.join(o.cache, 'scout', `${cat}-${page}.json`);
+      let j: any;
+      try {
+        j = o.offline ? JSON.parse(await fs.readFile(file, 'utf8')) : await scoutGet(url, file);
+      } catch (e) {
+        console.warn(`poe2scout ${cat}: ${(e as Error).message}`);
+        break;
+      }
+      for (const it of j.Items ?? []) {
+        if (typeof it.CurrentPrice !== 'number' || !it.Type || !it.Name) continue;
+        if (/^[A-Z0-9_ ]+$/.test(it.Name)) continue; // placeholder entries such as "INCOMPLETE"
+        const hit = o.byName.get(it.Type);
+        let b = bases.get(it.Type);
+        if (!b) {
+          const ic = hit ? o.iconOf(hit[1]).ic : undefined;
+          if (ic) o.icons.add(ic);
+          b = { base: it.Type, baseRu: hit ? o.ruBases[hit[0]].name : it.Type, ...(ic ? { ic } : {}), max: 0, uniques: [] };
+          bases.set(it.Type, b);
+        }
+        const u = uniqByName.get(it.Name);
+        const uic = u ? o.iconOf(u[1]).ic : undefined;
+        if (uic) o.icons.add(uic);
+        b.uniques.push({ en: it.Name, ru: (u && o.ruUniques[u[0]]?.name) || it.Name, chaos: +it.CurrentPrice.toFixed(2), qty: it.CurrentQuantity ?? 0, ...(uic ? { ic: uic } : {}) });
+        b.max = Math.max(b.max, +it.CurrentPrice.toFixed(2));
+      }
+      if (!j.Pages || page >= j.Pages) break;
+    }
+  }
+  for (const b of bases.values()) b.uniques.sort((a, c) => c.chaos - a.chaos);
+  return [...bases.values()].sort((a, b) => b.max - a.max);
+}
+
+async function scoutGet(url: string, file: string): Promise<any> {
+  const r = await fetch(url, { headers: { 'User-Agent': UA } });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  const t = await r.text();
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, t);
+  return JSON.parse(t);
 }
