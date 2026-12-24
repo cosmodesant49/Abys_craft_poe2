@@ -142,11 +142,16 @@ async function main() {
 
   // ---- Russian names of crafting currency, omens and bones (for the craft page)
   const cur: Record<string, string> = {};
+  const curIc: Record<string, string> = {};
   for (const [id, b] of Object.entries(bases)) {
     if (!/^Metadata\/Items\/Currency\/(Currency(UpgradeToMagic|AddModToMagic|UpgradeMagicToRare|UpgradeToRare|AddModToRare|RerollRare|RemoveMod|ModValues|FractureRare|CorruptedEssence|LesserEssence|GreaterEssence|PerfectEssence|Essence)\d?|Omen|AbyssalBenchTicket)/.test(id)) continue;
     if (b.release_state !== 'released') continue;
     const ru = ruBases[id]?.name;
-    if (ru) cur[id.replace('Metadata/Items/Currency/', '')] = ru;
+    if (!ru) continue;
+    const key = id.replace('Metadata/Items/Currency/', '');
+    cur[key] = ru;
+    const ic = iconOf(b, iconFiles).ic;
+    if (ic) curIc[key] = ic;
   }
 
   // ---- russian text -> internal stat id -> trade ids
@@ -195,8 +200,9 @@ async function main() {
     txNeg,
     perMinute,
     cur,
+    curIc,
   };
-  await downloadIcons(new Set(baseRows.map((b) => b.ic).filter((x): x is string => !!x)));
+  await downloadIcons(new Set([...baseRows.map((b) => b.ic).filter((x): x is string => !!x), ...Object.values(curIc)]));
   await fs.mkdir(path.dirname(OUT), { recursive: true });
   const json = JSON.stringify(out);
   await fs.writeFile(OUT, json);

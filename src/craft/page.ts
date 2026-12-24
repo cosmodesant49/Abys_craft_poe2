@@ -9,7 +9,7 @@ import {
 import { CURRENCIES, ECHOES, TIER_NAMES, type Currency } from './currency';
 import { modText, familyText, tradeIds, shownValue } from './text';
 import { familyKey } from '../tiers';
-import { iconImg } from '../icons';
+import { iconImg, curIcon } from '../icons';
 
 const LS = 'poe2tier.craft.v1';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -221,7 +221,7 @@ export class CraftPage {
     const essMod = this.essMod ? this.data!.mods.find((m) => m.id === this.essMod) : undefined;
     const btn = (c: Currency) => {
       const why = c.check(it, this.omens, essMod);
-      return `<button class="cur${this.cur?.id === c.id ? ' on' : ''}${why ? ' off' : ''}" data-cur="${c.id}" title="${esc(c.hint + (why ? ' — ' + why : ''))}">${esc(this.name(c.id))}</button>`;
+      return `<button class="cur${this.cur?.id === c.id ? ' on' : ''}${why ? ' off' : ''}" data-cur="${c.id}" title="${esc(c.hint + (why ? ' — ' + why : ''))}">${curIcon(this.data!, c.id)}${esc(this.name(c.id))}</button>`;
     };
     const avail = CURRENCIES.filter((c) => this.data!.cur[c.id]);
     const essence = avail.filter((c) => c.group === 'essence');
@@ -230,8 +230,8 @@ export class CraftPage {
     if (this.cur) {
       const c = this.cur;
       const why = c.check(it, this.omens, essMod);
-      omens = `<div class="cr-cur-info"><b>${esc(this.name(c.id))}</b>: ${esc(c.hint)}${why ? ` <span class="warn">— ${esc(why)}</span>` : ''}
-        ${c.omens.length ? `<div class="omens">${c.omens.map((o) => `<label class="chk" title="${esc(o.hint)}"><input type="checkbox" data-omen="${o.id}" ${this.omens.has(o.id) ? 'checked' : ''}> ${esc(this.name(o.id))} <span class="meta">(${esc(o.hint)})</span></label>`).join('')}</div>` : ''}
+      omens = `<div class="cr-cur-info">${curIcon(this.data!, c.id, 'cur-icon big')}<b>${esc(this.name(c.id))}</b>: ${esc(c.hint)}${why ? ` <span class="warn">— ${esc(why)}</span>` : ''}
+        ${c.omens.length ? `<div class="omens">${c.omens.map((o) => `<label class="chk" title="${esc(o.hint)}"><input type="checkbox" data-omen="${o.id}" ${this.omens.has(o.id) ? 'checked' : ''}> ${curIcon(this.data!, o.id)}${esc(this.name(o.id))} <span class="meta">(${esc(o.hint)})</span></label>`).join('')}</div>` : ''}
         ${c.needsMod ? this.essPicker() : ''}
         ${c.divine ? `<label class="cr-slider">Цель: все свойства с отметкой «нельзя терять» (или все, если отметок нет) в верхних <b>${Math.round((1 - this.prefs.divineQ) * 100)}%</b> диапазона<input id="cr-q" type="range" min="0" max="95" step="5" value="${Math.round(this.prefs.divineQ * 100)}"></label>` : ''}
       </div>`;
@@ -386,7 +386,7 @@ export class CraftPage {
     return `<div class="panel2 cr-reveal"><h4>Колодец душ: ${v.side === 'p' ? 'префикс' : 'суффикс'}</h4>
       <p>Шанс, что среди ${3} вариантов будет хотя бы один отмеченный: <b>${pct(st.pAny)}</b>${` · со знамением «${esc(this.name(ECHOES.id))}» (переброс): <b>${pct(st.pAnyEcho)}</b>`}</p>
       <div class="cr-row"><button class="btn" id="cr-reveal-roll">${r.options.length ? 'Перебросить варианты' : 'Раскрыть (случайно)'}</button>
-        <label class="chk" title="${esc(ECHOES.hint)}"><input type="checkbox" id="cr-echo" ${this.echoes ? 'checked' : ''}> ${esc(this.name(ECHOES.id))}</label>
+        <label class="chk" title="${esc(ECHOES.hint)}"><input type="checkbox" id="cr-echo" ${this.echoes ? 'checked' : ''}> ${curIcon(this.data!, ECHOES.id)}${esc(this.name(ECHOES.id))}</label>
         <button class="btn ghost" id="cr-reveal-close">Скрыть</button></div>
       ${opts}
       ${this.addTable(st.appear, pool, 'Какие варианты могут выпасть (шанс появиться среди трёх)')}

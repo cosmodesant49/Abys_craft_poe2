@@ -66,6 +66,8 @@ export interface DataFile {
   perMinute: string[];
   /** currency id (without Metadata/Items/Currency/) -> Russian name */
   cur: Record<string, string>;
+  /** currency id -> icon path under icons/ */
+  curIc: Record<string, string>;
 }
 
 export interface ClassRow {
