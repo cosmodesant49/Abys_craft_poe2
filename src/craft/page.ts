@@ -10,6 +10,7 @@ import { CURRENCIES, ECHOES, TIER_NAMES, type Currency } from './currency';
 import { modText, familyText, tradeIds, shownValue } from './text';
 import { familyKey } from '../tiers';
 import { iconImg, curIcon } from '../icons';
+import { modIcon } from './modicons';
 
 const LS = 'poe2tier.craft.v1';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -184,7 +185,7 @@ export class CraftPage {
         if (!c.mod)
           return `<li class="veiled"><span class="side">${kind}</span> <b>Неизвестное очернённое свойство</b>${c.veiled?.minLvl ? ` <span class="meta">варианты уровня ${c.veiled.minLvl}+</span>` : ''}${c.veiled?.lord ? ` <span class="meta">гарантия: ${c.veiled.lord}</span>` : ''}
             <button class="btn small" data-reveal="${i}">Колодец душ</button><button class="x" data-del="${i}" title="Убрать">×</button></li>`;
-        return `<li class="${c.desecrated ? 'des' : ''}"><span class="side">${kind}</span> <span class="line-text">${esc(modText(this.data!, c.mod, c.vals))}</span>
+        return `<li class="${c.desecrated ? 'des' : ''}"><span class="side">${kind}</span> ${modIcon(c.mod)}<span class="line-text">${esc(modText(this.data!, c.mod, c.vals))}</span>
           <span class="tier">${this.tierLabel(c.mod)}</span>${c.fractured ? ' <span class="badge gold">расколото</span>' : ''}
           <label class="chk" title="Если это свойство пропадёт — крафт считается неудачным"><input type="checkbox" data-keep="${i}" ${c.keep ? 'checked' : ''}> нельзя терять</label>
           <button class="x" data-del="${i}" title="Убрать">×</button></li>`;
@@ -300,7 +301,7 @@ export class CraftPage {
     const remHtml = rem.length
       ? `<h4>Что может пропасть</h4><ul class="cr-rem">${rem
           .sort((a, b) => b[1] - a[1])
-          .map(([m, v]) => `<li class="${m.keep ? 'bad' : ''}"><b>${pct(v)}</b> ${esc(m.mod ? modText(this.data!, m.mod, m.vals) : 'неизвестное очернённое свойство')}${m.keep ? ' <span class="warn">(нельзя терять)</span>' : ''}</li>`)
+          .map(([m, v]) => `<li class="${m.keep ? 'bad' : ''}"><b>${pct(v)}</b> ${modIcon(m.mod)}${esc(m.mod ? modText(this.data!, m.mod, m.vals) : 'неизвестное очернённое свойство')}${m.keep ? ' <span class="warn">(нельзя терять)</span>' : ''}</li>`)
           .join('')}</ul>`
       : '';
     const fr = [...d.fractureP];
@@ -361,7 +362,7 @@ export class CraftPage {
             })
             .join('');
           return `<div class="fam${allOn ? ' on' : ''}"><div class="fam-h"><label class="chk"><input type="checkbox" data-fam="${all.map((m) => m.id).join(',')}" ${allOn ? 'checked' : ''}>
-            <span class="${fam[0].d ? 'des-text' : 'line-text'}">${esc(familyText(this.data!, fam))}</span></label><b>${pct(p)}</b></div><div class="chips">${chips}</div></div>`;
+            ${modIcon(fam[0])}<span class="${fam[0].d ? 'des-text' : 'line-text'}">${esc(familyText(this.data!, fam))}</span></label><b>${pct(p)}</b></div><div class="chips">${chips}</div></div>`;
         })
         .join('')}</div>`;
     };
@@ -379,7 +380,7 @@ export class CraftPage {
     const st = revealStats(pool, it, v, this.want, 6000);
     const opts = r.options.length
       ? `<div class="cards">${r.options
-          .map((m, i) => `<div class="card${this.want.has(m.id) ? ' use' : ''}"><span class="vline"><span class="line-text">${esc(modText(this.data!, m))}</span></span>
+          .map((m, i) => `<div class="card${this.want.has(m.id) ? ' use' : ''}"><span class="vline">${modIcon(m)}<span class="line-text">${esc(modText(this.data!, m))}</span></span>
             <span class="tier">${this.tierLabel(m)}</span><button class="btn small" data-take="${i}">Выбрать</button></div>`)
           .join('')}</div>`
       : '';

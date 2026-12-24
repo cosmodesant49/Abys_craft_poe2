@@ -165,3 +165,20 @@ describe('craft engine', () => {
     expect(modText(data, fire)).toMatch(/^\+\(\d+–\d+\)% к сопротивлению огню$/);
   });
 });
+
+import { modKind } from '../src/craft/modicons';
+describe('modifier type icons', () => {
+  it('classifies by tags, falls back to stat ids', () => {
+    const by = (id: string) => modKind(data.mods.find((m) => m.id === id)!);
+    expect(by('IncreasedLife1')).toBe('life');
+    const fire = data.mods.find((m) => m.st.length === 1 && m.st[0][0] === 'base_fire_damage_resistance_%')!;
+    expect(modKind(fire)).toBe('fire');
+    const allRes = data.mods.find((m) => m.st[0][0] === 'base_resist_all_elements_%');
+    if (allRes) expect(modKind(allRes)).toBe('resistance');
+    const untagged = data.mods.find((m) => m.id.startsWith('LocalArmourAndStunThreshold'))!;
+    expect(modKind(untagged)).toBe('armour');
+    const kinds = new Map<string, number>();
+    for (const m of data.mods) kinds.set(modKind(m), (kinds.get(modKind(m)) ?? 0) + 1);
+    expect((kinds.get('other') ?? 0) / data.mods.length).toBeLessThan(0.1);
+  });
+});

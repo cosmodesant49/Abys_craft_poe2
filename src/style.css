@@ -209,3 +209,5 @@ body > footer { padding-left: 16px; padding-right: 16px; }
 .cur-icon.big { width: 40px; height: 40px; float: left; margin: 0 10px 4px 0; }
 .cr-cur-info::after { content: ''; display: block; clear: both; }
 .omens .chk { align-items: center; }
+.mi { width: 16px; height: 16px; flex: none; vertical-align: -3px; margin-right: 5px; }
+.cr-rem .mi { margin-left: 2px; }
