@@ -11,6 +11,7 @@ import { modText, familyText, tradeIds, shownValue } from './text';
 import { familyKey } from '../tiers';
 import { iconImg, curIcon } from '../icons';
 import { modIcon } from './modicons';
+import { fmtChaos } from '../filter/page';
 
 const LS = 'poe2tier.craft.v1';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -35,6 +36,18 @@ export class CraftPage {
   private trade: Map<string, { ex?: string; de?: string }> | null = null;
   private timer: number | undefined;
   private statusText = '';
+  private prices: Record<string, number> = {};
+
+  /** chaos prices by currency id (poe.ninja via the filter data) */
+  setPrices(p: Record<string, number>) {
+    this.prices = p;
+    this.render();
+  }
+
+  private priceTag(id: string): string {
+    const c = this.prices[id];
+    return c === undefined ? '' : `<small class="price">${fmtChaos(c)}</small>`;
+  }
 
   /** progress / errors of screenshot recognition started from this page */
   setStatus(text: string) {
@@ -221,7 +234,7 @@ export class CraftPage {
     const essMod = this.essMod ? this.data!.mods.find((m) => m.id === this.essMod) : undefined;
     const btn = (c: Currency) => {
       const why = c.check(it, this.omens, essMod);
-      return `<button class="cur${this.cur?.id === c.id ? ' on' : ''}${why ? ' off' : ''}" data-cur="${c.id}" title="${esc(c.hint + (why ? ' — ' + why : ''))}">${curIcon(this.data!, c.id)}${esc(this.name(c.id))}</button>`;
+      return `<button class="cur${this.cur?.id === c.id ? ' on' : ''}${why ? ' off' : ''}" data-cur="${c.id}" title="${esc(c.hint + (why ? ' — ' + why : ''))}">${curIcon(this.data!, c.id)}${esc(this.name(c.id))}${this.priceTag(c.id)}</button>`;
     };
     const avail = CURRENCIES.filter((c) => this.data!.cur[c.id]);
     const essence = avail.filter((c) => c.group === 'essence');
@@ -229,7 +242,7 @@ export class CraftPage {
     const essBtn = (c: Currency) => {
       const why = c.check(it, this.omens, essMod);
       const name = this.name(c.id);
-      return `<button class="cur ess${this.cur?.id === c.id ? ' on' : ''}${why ? ' off' : ''}" data-cur="${c.id}" title="${esc(name + ' — ' + c.hint + (why ? ' — ' + why : ''))}" aria-label="${esc(name)}">${curIcon(this.data!, c.id, 'cur-icon ess-icon') || esc(name)}</button>`;
+      return `<button class="cur ess${this.cur?.id === c.id ? ' on' : ''}${why ? ' off' : ''}" data-cur="${c.id}" title="${esc(name + (this.prices[c.id] !== undefined ? ' (' + fmtChaos(this.prices[c.id]) + ')' : '') + ' — ' + c.hint + (why ? ' — ' + why : ''))}" aria-label="${esc(name)}">${curIcon(this.data!, c.id, 'cur-icon ess-icon') || esc(name)}</button>`;
     };
     const essSel = essTiers
       .map(([pre, title]) => {
@@ -241,8 +254,8 @@ export class CraftPage {
     if (this.cur) {
       const c = this.cur;
       const why = c.check(it, this.omens, essMod);
-      omens = `<div class="cr-cur-info">${curIcon(this.data!, c.id, 'cur-icon big')}<b>${esc(this.name(c.id))}</b>: ${esc(c.hint)}${why ? ` <span class="warn">— ${esc(why)}</span>` : ''}
-        ${c.omens.length ? `<div class="omens">${c.omens.map((o) => `<label class="chk" title="${esc(o.hint)}"><input type="checkbox" data-omen="${o.id}" ${this.omens.has(o.id) ? 'checked' : ''}> ${curIcon(this.data!, o.id)}${esc(this.name(o.id))} <span class="meta">(${esc(o.hint)})</span></label>`).join('')}</div>` : ''}
+      omens = `<div class="cr-cur-info">${curIcon(this.data!, c.id, 'cur-icon big')}<b>${esc(this.name(c.id))}</b>${this.priceTag(c.id)}: ${esc(c.hint)}${why ? ` <span class="warn">— ${esc(why)}</span>` : ''}
+        ${c.omens.length ? `<div class="omens">${c.omens.map((o) => `<label class="chk" title="${esc(o.hint)}"><input type="checkbox" data-omen="${o.id}" ${this.omens.has(o.id) ? 'checked' : ''}> ${curIcon(this.data!, o.id)}${esc(this.name(o.id))}${this.priceTag(o.id)} <span class="meta">(${esc(o.hint)})</span></label>`).join('')}</div>` : ''}
         ${c.needsMod ? this.essPicker() : ''}
         ${c.divine ? `<label class="cr-slider">Цель: все свойства с отметкой «нельзя терять» (или все, если отметок нет) в верхних <b>${Math.round((1 - this.prefs.divineQ) * 100)}%</b> диапазона<input id="cr-q" type="range" min="0" max="95" step="5" value="${Math.round(this.prefs.divineQ * 100)}"></label>` : ''}
       </div>`;

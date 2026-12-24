@@ -18,6 +18,8 @@ const shim = `;(function(){var L=${JSON.stringify(lang)};var f=self.fetch.bind(s
 const workerSrc = core + '\n;self.TesseractCore=TesseractCore;\n' + shim + worker;
 
 const data = fs.readFileSync(path.join(dist, 'data/poe2-ru.json'), 'utf8');
+const filterData = fs.readFileSync(path.join(dist, 'data/filter-ru.json'), 'utf8');
+JSON.parse(filterData);
 JSON.parse(data); // validate
 
 // icons are not inlined (~7 MB): load them from the published site when online
@@ -25,6 +27,7 @@ const ICON_BASE = process.env.ICON_BASE ?? 'https://cosmodesant49.github.io/Abys
 const inject =
   `<script>window.__POE2_ICON_BASE=${JSON.stringify(ICON_BASE)};</script>\n` +
   `<script>window.__POE2_DATA=${safe(data)};</script>\n` +
+  `<script>window.__POE2_FILTER=${safe(filterData)};</script>\n` +
   `<script>window.__POE2_WORKER_SRC=${safe(JSON.stringify(workerSrc))};</script>\n`;
 
 html = html.replace(/<script type="module" crossorigin src="\.\/(assets\/[^"]+\.js)"><\/script>/, (_, f) => {

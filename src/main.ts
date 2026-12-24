@@ -9,6 +9,8 @@ import type { ModMatch } from './tiers';
 import { CraftPage } from './craft/page';
 import { iconImg } from './icons';
 import { installBasePicker } from './basepicker';
+import { FilterPage } from './filter/page';
+import type { FilterData } from './filter/defaults';
 
 // ---------- state
 const LS = 'poe2tier.settings.v1';
@@ -52,14 +54,20 @@ const app = document.getElementById('app')!;
 // ---------- pages: "Тир по скриншоту" (#) and "Крафт" (#craft)
 const nav = document.createElement('nav');
 nav.className = 'nav';
-nav.innerHTML = '<a href="#" data-page="tier">Тир по скриншоту</a><a href="#craft" data-page="craft">Крафт</a>';
+nav.innerHTML = '<a href="#" data-page="tier">Тир по скриншоту</a><a href="#craft" data-page="craft">Крафт</a><a href="#filter" data-page="filter">Фильтр лута</a>';
 const craftRoot = document.createElement('div');
 craftRoot.id = 'craft';
 craftRoot.className = 'page';
+const filterRoot = document.createElement('div');
+filterRoot.id = 'filter';
+filterRoot.className = 'page';
 const footer = document.createElement('footer');
 app.before(nav);
 app.after(craftRoot);
-craftRoot.after(footer);
+craftRoot.after(filterRoot);
+filterRoot.after(footer);
+const filterPage = new FilterPage(filterRoot);
+let filterData: FilterData | null = null;
 let craftPending = false;
 const craft = new CraftPage(craftRoot, () => {
   const inp = document.createElement('input');
@@ -72,10 +80,13 @@ const craft = new CraftPage(craftRoot, () => {
 });
 installBasePicker(() => data);
 const isCraft = () => location.hash === '#craft';
+const pageName = () => (location.hash === '#craft' ? 'craft' : location.hash === '#filter' ? 'filter' : 'tier');
 function route() {
-  app.hidden = isCraft();
-  craftRoot.hidden = !isCraft();
-  nav.querySelectorAll('a').forEach((a) => a.classList.toggle('on', (a.dataset.page === 'craft') === isCraft()));
+  const p = pageName();
+  app.hidden = p !== 'tier';
+  craftRoot.hidden = p !== 'craft';
+  filterRoot.hidden = p !== 'filter';
+  nav.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.page === p));
 }
 window.addEventListener('hashchange', route);
 route();
@@ -87,7 +98,7 @@ function toCraftFromImage(f: Blob) {
 function renderFooter() {
   footer.innerHTML = `
     <p>Сайт не связан с Grinding Gear Games. Path of Exile — товарный знак Grinding Gear Games.</p>
-    <p>Данные: <a href="https://github.com/repoe-fork/poe2" target="_blank" rel="noopener">repoe-fork/poe2</a> (MIT) · словарь свойств и ID трейда: <a href="https://github.com/Kvan7/Exiled-Exchange-2" target="_blank" rel="noopener">Exiled Exchange 2</a> (MIT, Alexander Drozdov, Kvan7 и авторы) · иконки предметов: © Grinding Gear Games, файлы из repoe-fork · OCR: <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">tesseract.js</a> (Apache-2.0).
+    <p>Данные: <a href="https://github.com/repoe-fork/poe2" target="_blank" rel="noopener">repoe-fork/poe2</a> (MIT) · словарь свойств и ID трейда: <a href="https://github.com/Kvan7/Exiled-Exchange-2" target="_blank" rel="noopener">Exiled Exchange 2</a> (MIT, Alexander Drozdov, Kvan7 и авторы) · иконки предметов: © Grinding Gear Games, файлы из repoe-fork · цены: <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>${filterData ? ` (лига ${esc(filterData.league)}, ${new Date(filterData.built).toLocaleDateString('ru-RU')})` : ''} · OCR: <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">tesseract.js</a> (Apache-2.0).
     ${data ? `Данные собраны ${new Date(data.built).toLocaleString('ru-RU')}.` : ''}</p>
     <p>Цены здесь не показываются: сайт только строит ссылку, а поиск открываете вы сами. Шансы на странице «Крафт» — оценка: настоящие веса выпадения свойств PoE2 не опубликованы.</p>`;
 }
@@ -107,6 +118,14 @@ async function loadData() {
   if (!r.ok) throw new Error('Не удалось загрузить данные: ' + r.status);
   data = (await r.json()) as DataFile;
   an = new Analyzer(data);
+}
+
+async function loadFilterData(): Promise<FilterData> {
+  const embedded = (window as unknown as { __POE2_FILTER?: FilterData }).__POE2_FILTER;
+  if (embedded) return embedded;
+  const r = await fetch(import.meta.env.BASE_URL + 'data/filter-ru.json');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
 }
 
 // ---------- screenshot flow
@@ -512,6 +531,16 @@ loadData()
     render();
     renderFooter();
     craft.setData(data!);
+    loadFilterData()
+      .then((fd) => {
+        filterData = fd;
+        filterPage.setData(fd, data!);
+        craft.setPrices(fd.curChaos);
+        renderFooter();
+      })
+      .catch((e) => {
+        filterRoot.innerHTML = `<p class="error">Не удалось загрузить данные фильтра: ${esc((e as Error).message)}</p>`;
+      });
     // warm the recogniser in the background so the first screenshot is faster
     getWorker().catch(() => {});
   })
@@ -521,4 +550,4 @@ loadData()
   });
 
 // test hook for Playwright
-(window as unknown as { __poe2tier: unknown }).__poe2tier = { get analysis() { return analysis; }, get item() { return item; }, craft };
+(window as unknown as { __poe2tier: unknown }).__poe2tier = { get analysis() { return analysis; }, get item() { return item; }, craft, filterPage };

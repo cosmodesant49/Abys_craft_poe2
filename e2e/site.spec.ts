@@ -126,3 +126,39 @@ test('base picker shows icons and sets the base', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('#cr-base')).toHaveValue('Кольцо с рубином');
 });
+
+test('loot filter: presets, prices, probe, download, import', async ({ page }) => {
+  await page.goto('./#filter');
+  await expect(page.locator('#filter')).toBeVisible();
+  await expect(page.locator('#fl-strict')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('footer')).toContainText('poe.ninja');
+  // tier S card shows items with chaos prices
+  await page.locator('[data-toggle]').first().click();
+  await expect(page.locator('.fl-item').first()).toContainText('хаос.');
+  await expect(page.locator('.fl-item img').first()).toHaveAttribute('src', /icons\/.+\.webp$/);
+  // probe
+  await page.fill('#fl-search', 'сфера возв');
+  await page.locator('.fl-hit', { hasText: 'Сфера возвышения' }).first().click();
+  await expect(page.locator('.fl-probe-res')).toContainText('правило');
+  // download
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#fl-download')]);
+  const text = await (await dl.createReadStream()).toArray().then((b) => Buffer.concat(b).toString('utf8'));
+  expect(text).toContain('"Exalted Orb"');
+  expect(text).not.toContain('(Level ');
+  expect(text).toMatch(/\nShow\n/);
+  expect(dl.suggestedFilename()).toMatch(/\.filter$/);
+  // import
+  await page.setInputFiles('#fl-file', { name: 'mine.filter', mimeType: 'text/plain', buffer: Buffer.from('# Мои сферы\nShow\n    BaseType == "Divine Orb"\n    SetFontSize 45\nHide\n') });
+  await expect(page.locator('.fl-msg')).toContainText('Загружено правил: 2');
+  await expect(page.locator('.fl-rule')).toHaveCount(2);
+  await page.click('#fl-reset').catch(() => {});
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sw).toBeLessThanOrEqual(0);
+});
+
+test('craft: currency buttons show chaos prices', async ({ page }) => {
+  await page.goto('./#craft');
+  await page.fill('#cr-base', 'Большой шлем стража');
+  await page.locator('#cr-base').dispatchEvent('change');
+  await expect(page.locator('[data-cur="CurrencyAddModToRare"] .price')).toContainText('хаос.', { timeout: 30000 });
+});
