@@ -201,3 +201,6 @@ body > footer { padding-left: 16px; padding-right: 16px; }
 .chip.na { opacity: .35; cursor: default; }
 .cr-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .cr-reveal .card { gap: 6px; }
+.base-head { display: flex; align-items: center; gap: 12px; }
+.base-icon { max-width: 64px; max-height: 96px; object-fit: contain; flex: none; filter: drop-shadow(0 2px 4px #000a); }
+.cr-row .base-icon { align-self: center; max-height: 56px; max-width: 56px; }

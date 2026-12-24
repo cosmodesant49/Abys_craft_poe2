@@ -7,6 +7,7 @@ import { fileToRgba, recognize, setProgress, getWorker } from './ocr/browser';
 import { parseLines, type ParsedLine } from './parse';
 import type { ModMatch } from './tiers';
 import { CraftPage } from './craft/page';
+import { iconImg } from './icons';
 
 // ---------- state
 const LS = 'poe2tier.settings.v1';
@@ -84,7 +85,7 @@ function toCraftFromImage(f: Blob) {
 function renderFooter() {
   footer.innerHTML = `
     <p>Сайт не связан с Grinding Gear Games. Path of Exile — товарный знак Grinding Gear Games.</p>
-    <p>Данные: <a href="https://github.com/repoe-fork/poe2" target="_blank" rel="noopener">repoe-fork/poe2</a> (MIT) · словарь свойств и ID трейда: <a href="https://github.com/Kvan7/Exiled-Exchange-2" target="_blank" rel="noopener">Exiled Exchange 2</a> (MIT, Alexander Drozdov, Kvan7 и авторы) · OCR: <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">tesseract.js</a> (Apache-2.0).
+    <p>Данные: <a href="https://github.com/repoe-fork/poe2" target="_blank" rel="noopener">repoe-fork/poe2</a> (MIT) · словарь свойств и ID трейда: <a href="https://github.com/Kvan7/Exiled-Exchange-2" target="_blank" rel="noopener">Exiled Exchange 2</a> (MIT, Alexander Drozdov, Kvan7 и авторы) · иконки предметов: © Grinding Gear Games, файлы из repoe-fork · OCR: <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">tesseract.js</a> (Apache-2.0).
     ${data ? `Данные собраны ${new Date(data.built).toLocaleString('ru-RU')}.` : ''}</p>
     <p>Цены здесь не показываются: сайт только строит ссылку, а поиск открываете вы сами. Шансы на странице «Крафт» — оценка: настоящие веса выпадения свойств PoE2 не опубликованы.</p>`;
 }
@@ -274,7 +275,7 @@ function baseBlock(): string {
   const base = cur ? defText({ ar: cur.ar, ev: cur.ev, es: cur.es }).replace(/<\/?b>/g, '') : '';
   const shownNow = cur ? defText(a.current) : '';
   return `<div class="base">
-    <h2>${name}</h2>
+    <div class="base-head">${iconImg(cur)}<h2>${name}</h2></div>
     ${cur ? `<p class="sub">База: ${base}. Сейчас на предмете: ${shownNow}${item!.quality ? `, качество ${item!.quality}%` : ''}.</p>` : ''}
     ${sel}
     ${cur ? '<button class="btn ghost" id="b-tocraft">Открыть в крафте</button>' : ''}

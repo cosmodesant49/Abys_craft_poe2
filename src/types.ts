@@ -27,6 +27,8 @@ export interface BaseRow {
   /** [level, str, dex, int] */
   req: [number, number, number, number];
   drop: number;
+  /** icon path under icons/ without .webp (game art via repoe-fork) */
+  ic?: string;
 }
 
 export interface RuneRow {

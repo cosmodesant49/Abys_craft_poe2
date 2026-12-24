@@ -9,6 +9,7 @@ import {
 import { CURRENCIES, ECHOES, TIER_NAMES, type Currency } from './currency';
 import { modText, familyText, tradeIds, shownValue } from './text';
 import { familyKey } from '../tiers';
+import { iconImg } from '../icons';
 
 const LS = 'poe2tier.craft.v1';
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -168,6 +169,7 @@ export class CraftPage {
     const it = this.item;
     const head = `<section class="panel cr-item">
       <div class="cr-row">
+        ${iconImg(it?.base)}
         <label class="grow">База предмета<input id="cr-base" list="cr-bases" value="${esc(it?.base.ru ?? '')}" placeholder="например, Большой шлем стража"></label>
         <label>Уровень предмета<input id="cr-ilvl" type="number" min="1" max="100" value="${it?.ilvl ?? 82}"></label>
         <label>Редкость<select id="cr-rarity" ${it ? '' : 'disabled'}>

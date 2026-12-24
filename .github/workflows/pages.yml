@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       # Fresh data. If anything below fails, the job stops and the site keeps the previous version.
       - run: npm run build-data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run build

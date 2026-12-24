@@ -14,7 +14,10 @@ const SOURCES = {
   augments: `${REPOE}/augments.json`,
   ru_item_classes: `${REPOE}/Russian/item_classes.json`,
   stats: `${EE2}/stats.ndjson`,
+  tree: 'https://api.github.com/repos/repoe-fork/poe2/git/trees/master?recursive=1',
 };
+const ICONS = 'https://raw.githubusercontent.com/repoe-fork/poe2/master/data/Art/2DItems';
+const ICON_DIR = path.resolve('public/icons');
 const FILES: Record<keyof typeof SOURCES, string> = {
   mods: 'mods.json',
   base_items: 'base_items.json',
@@ -22,6 +25,7 @@ const FILES: Record<keyof typeof SOURCES, string> = {
   augments: 'augments.json',
   ru_item_classes: 'ru_item_classes.json',
   stats: 'stats.ndjson',
+  tree: 'tree.json',
 };
 const CACHE = path.resolve('.cache');
 const OUT = path.resolve('public/data/poe2-ru.json');
@@ -30,7 +34,9 @@ const offline = process.argv.includes('--offline');
 async function get(name: keyof typeof SOURCES): Promise<string> {
   const file = path.join(CACHE, FILES[name]);
   if (!offline) {
-    const r = await fetch(SOURCES[name]);
+    // GitHub API: use the Actions token when present (avoids the anonymous rate limit); never stored in the repo
+    const auth = SOURCES[name].startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : undefined;
+    const r = await fetch(SOURCES[name], { headers: auth });
     if (!r.ok) throw new Error(`${SOURCES[name]}: HTTP ${r.status}`);
     const t = await r.text();
     await fs.mkdir(CACHE, { recursive: true });
@@ -54,8 +60,15 @@ const TRADE_CATEGORY: Record<string, string> = {
 };
 
 async function main() {
-  const [modsT, basesT, ruBasesT, augT, ruClsT, statsT] = await Promise.all(
-    (['mods', 'base_items', 'ru_base_items', 'augments', 'ru_item_classes', 'stats'] as const).map(get),
+  const [modsT, basesT, ruBasesT, augT, ruClsT, statsT, treeT] = await Promise.all(
+    (['mods', 'base_items', 'ru_base_items', 'augments', 'ru_item_classes', 'stats', 'tree'] as const).map(get),
+  );
+  // item icons available as webp in repoe-fork (game art, © Grinding Gear Games)
+  const iconFiles = new Set<string>(
+    (JSON.parse(treeT).tree as { path: string }[])
+      .map((x) => x.path)
+      .filter((p) => p.startsWith('data/Art/2DItems/') && p.endsWith('.webp'))
+      .map((p) => p.slice('data/Art/2DItems/'.length, -'.webp'.length)),
   );
   const ruClasses = JSON.parse(ruClsT) as Record<string, any>;
   const classes: DataFile['classes'] = {};
@@ -88,6 +101,7 @@ async function main() {
       es: p.energy_shield?.max ?? 0,
       req: [req.level ?? 0, req.strength ?? 0, req.dexterity ?? 0, req.intelligence ?? 0],
       drop: b.drop_level ?? 0,
+      ...iconOf(b, iconFiles),
     });
     for (const t of b.tags) baseTags.add(t);
   }
@@ -182,10 +196,45 @@ async function main() {
     perMinute,
     cur,
   };
+  await downloadIcons(new Set(baseRows.map((b) => b.ic).filter((x): x is string => !!x)));
   await fs.mkdir(path.dirname(OUT), { recursive: true });
   const json = JSON.stringify(out);
   await fs.writeFile(OUT, json);
   console.log(`bases=${baseRows.length} mods=${modRows.length} runes=${runes.length} stat templates=${Object.keys(stats).length} size=${(json.length / 1024).toFixed(0)}KB`);
+}
+
+function iconOf(b: any, files: Set<string>): { ic?: string } {
+  const dds: string | undefined = b.visual_identity?.dds_file;
+  const p = dds?.replace(/^Art\/2DItems\//, '').replace(/\.dds$/, '');
+  return p && files.has(p) ? { ic: p } : {};
+}
+
+/** Copy icons into public/icons (served by the site itself); cached in .cache/icons. */
+async function downloadIcons(paths: Set<string>) {
+  const list = [...paths];
+  let fetched = 0;
+  const worker = async () => {
+    for (let p = list.pop(); p; p = list.pop()) {
+      const cache = path.join(CACHE, 'icons', p + '.webp');
+      const out = path.join(ICON_DIR, p + '.webp');
+      let buf: Buffer | null = null;
+      try {
+        buf = await fs.readFile(cache);
+      } catch {
+        if (offline) continue;
+        const r = await fetch(`${ICONS}/${p}.webp`);
+        if (!r.ok) throw new Error(`icon ${p}: HTTP ${r.status}`);
+        buf = Buffer.from(await r.arrayBuffer());
+        await fs.mkdir(path.dirname(cache), { recursive: true });
+        await fs.writeFile(cache, buf);
+        fetched++;
+      }
+      await fs.mkdir(path.dirname(out), { recursive: true });
+      await fs.writeFile(out, buf);
+    }
+  };
+  await Promise.all(Array.from({ length: 12 }, worker));
+  console.log(`icons: ${paths.size} (downloaded ${fetched})`);
 }
 
 main().catch((e) => {

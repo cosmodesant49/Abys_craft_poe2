@@ -5,3 +5,4 @@ test-results
 playwright-report
 public/tesseract
 dist-single
+public/icons
